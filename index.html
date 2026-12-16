@@ -174,12 +174,12 @@ const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Busine
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci7_settings',DEF_SETTINGS);
-let INV=load('ci7_invoices',null);
-let AUDIT=load('ci7_audit',[]);
-let seq=load('ci7_seq',1004);
+let S=load('ci8_settings',DEF_SETTINGS);
+let INV=load('ci8_invoices',null);
+let AUDIT=load('ci8_audit',[]);
+let seq=load('ci8_seq',1004);
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci7_settings',JSON.stringify(S));localStorage.setItem('ci7_invoices',JSON.stringify(INV));localStorage.setItem('ci7_audit',JSON.stringify(AUDIT));localStorage.setItem('ci7_seq',JSON.stringify(seq))}
+function save(){localStorage.setItem('ci8_settings',JSON.stringify(S));localStorage.setItem('ci8_invoices',JSON.stringify(INV));localStorage.setItem('ci8_audit',JSON.stringify(AUDIT));localStorage.setItem('ci8_seq',JSON.stringify(seq))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -211,7 +211,7 @@ function sampleSig(){const c=document.createElement('canvas');c.width=400;c.heig
   for(let i=0;i<12;i++){x.quadraticCurveTo(50+i*25,20+Math.random()*80,70+i*25,60+Math.random()*30)}x.stroke();return c.toDataURL()}
 
 /* ---------- pricing ---------- */
-function baseRate(){return +S.minRate||0}
+function baseRate(){const b=S.catRates.sack&&[...S.catRates.sack].sort((a,b)=>a.from-b.from)[0];return b?+b.perKg:0}
 function bandFor(k,w){const t=[...(S.catRates[k]||[{from:0,perKg:0}])].sort((a,b)=>a.from-b.from);let r=t[0];t.forEach(x=>{if(w>=+x.from)r=x});return r}
 function offersFor(ph){const n=String(ph||'').replace(/[^0-9]/g,'');if(!n)return [];return S.offers.filter(o=>String(o.phone||'').replace(/[^0-9]/g,'')===n)}
 function catName(k){return k==='all'?'All items':(CATS.find(c=>c.k===k)||{name:k}).name}
@@ -232,12 +232,13 @@ function calc(inv){
   lines.forEach(l=>l.amt=l.kg*l.rate);const tier={perKg:baseRate()};
   let freight=lines.reduce((a,l)=>a+l.amt,0);
   const minKg=inv.multi?+S.minKgMulti:+S.minKg;let minAdj=0;
-  if(w>0&&w<minKg){minAdj=(minKg-w)*baseRate()}
+  const minCharge=minKg*baseRate();const itemCharges=freight+fixedT+custT+agrT;
+  if((w>0||fixedN||custN||agrN)&&itemCharges<minCharge){minAdj=minCharge-itemCharges}
   freight+=minAdj;const rate=tier.perKg;const minApplied=minAdj>0;
   const ch=inv.charges.reduce((a,c)=>a+(+c.amt||0),0);
   const disc=+inv.discount||0;
   const total=Math.max(0,freight+fixedT+custT+agrT+fee+ch-disc);
-  return {weight:w,byCat,rate,freight,minApplied,lines,minAdj,minKg,fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
+  return {weight:w,byCat,rate,freight,minApplied,lines,minAdj,minKg,minCharge,fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
 }
 function payStatus(inv){
   const total=inv.total||calc(inv).total;
@@ -337,7 +338,7 @@ function renderStep(){
     h+=`<div class="card"><h3>Price (calculated automatically)</h3><table class="sumtable">
       <tr><td>Chargeable weight</td><td>${kg(c.weight)}</td></tr>
       ${c.lines.map(l=>`<tr><td>${esc(l.label)}<br><span class="mut">${kg(l.kg)} × ${money(l.rate)}/kg</span></td><td>${money(l.amt)}</td></tr>`).join('')}
-      ${c.minAdj?`<tr><td>Minimum weight adjustment<br><span class="mut">Minimum ${c.minKg} kg${D.multi?' (more than one address)':''}: ${kg(c.minKg-c.weight)} short × ${money(baseRate())}/kg</span></td><td>${money(c.minAdj)}</td></tr>`:''}
+      ${c.minAdj?`<tr><td>Minimum charge adjustment<br><span class="mut">Minimum charge ${money(c.minCharge)} = ${c.minKg} kg × sack rate ${money(baseRate())}${D.multi?' (more than one address)':''}</span></td><td>${money(c.minAdj)}</td></tr>`:''}
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td>${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td>${money(c.custT)}</td></tr>`:''}
@@ -536,7 +537,7 @@ function invoiceDoc(inv){
    <div class="bottom">
     <div><table>
       ${c.lines.map(l=>`<tr><td>${esc(l.label)}: ${kg(l.kg)} × ${money(l.rate)}/kg</td><td class="r">${money(l.amt)}</td></tr>`).join('')}
-      ${c.minAdj?`<tr><td>Minimum weight adjustment (minimum ${c.minKg} kg per invoice${inv.multi?', sent to more than one address':''}): ${kg(c.minKg-c.weight)} × ${money(baseRate())}/kg</td><td class="r">${money(c.minAdj)}</td></tr>`:''}
+      ${c.minAdj?`<tr><td>Minimum charge adjustment (minimum ${money(c.minCharge)} = ${c.minKg} kg × sack rate${inv.multi?', sent to more than one address':''})</td><td class="r">${money(c.minAdj)}</td></tr>`:''}
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td class="r">${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td class="r">${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td class="r">${money(c.custT)}</td></tr>`:''}
@@ -600,7 +601,7 @@ function officeView(t){
   }
   if(oTab==='price'){
     h+=`<div class="card"><h3>Pricing settings</h3><div class="mut">Change prices here at any time, no developer needed. New invoices use the new prices immediately.</div>
-     <div class="row" style="flex-wrap:wrap"><div><label>Currency symbol</label><input id="p_cur" value="${esc(S.currency)}"></div><div><label>Minimum weight per invoice (kg)</label><input id="p_min" type="number" step="1" value="${S.minKg}"></div><div><label>Minimum when sending to 2+ addresses (kg)</label><input id="p_minm" type="number" step="1" value="${S.minKgMulti}"></div><div><label>Max driver discount</label><input id="p_dl" type="number" step="0.5" value="${S.discountLimit}"></div></div>
+     <div class="row" style="flex-wrap:wrap"><div><label>Currency symbol</label><input id="p_cur" value="${esc(S.currency)}"></div><div><label>Minimum charge = this many kg × sack rate</label><input id="p_min" type="number" step="1" value="${S.minKg}"></div><div><label>Same, when sending to 2+ addresses (kg)</label><input id="p_minm" type="number" step="1" value="${S.minKgMulti}"></div><div><label>Max driver discount</label><input id="p_dl" type="number" step="0.5" value="${S.discountLimit}"></div></div>
      <h3 style="margin-top:14px">Price per kg by item type</h3><div class="mut">Each item type has its own rate. Add a weight band to give a different rate when that type goes over a certain weight (the new rate then applies to all kg of that type).</div>
      <div class="tablewrap" style="margin-top:6px"><table class="list"><tr><th>Item type</th><th>From (kg of this type)</th><th>Price per kg</th><th></th></tr>
      ${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>(S.catRates[k.k]||[]).map((b,i)=>`<tr><td>${i===0?'<b>'+k.name+(k.k==='furn'?' (flat pack)':'')+(k.k==='other'?' (toys, pushchairs...)':'')+'</b>':''}</td>
@@ -608,7 +609,7 @@ function officeView(t){
        <td><input data-cb="${k.k}|${i}" data-f="perKg" type="number" step="0.05" value="${b.perKg}" style="width:110px"></td>
        <td>${i===0?`<button class="btn sec sm" onclick="savePrice();S.catRates['${k.k}'].push({from:50,perKg:${b.perKg}});officeView('price')">+ Band</button>`:`<button class="x" onclick="savePrice();S.catRates['${k.k}'].splice(${i},1);officeView('price')">×</button>`}</td></tr>`).join('')).join('')}
      </table></div>
-     <div class="row" style="margin-top:8px;align-items:end"><div><label>Rate used for the minimum weight adjustment (per kg)</label><input id="p_minrate" type="number" step="0.05" value="${S.minRate}"></div><div class="mut" style="padding-bottom:12px">Minimum charge = ${S.minKg} kg × ${money(baseRate())} = ${money(S.minKg*baseRate())}</div></div>
+     <div class="hint" style="margin-top:8px">Minimum charge per invoice = ${S.minKg} kg × the Sacks rate (${money(baseRate())}) = <b>${money(S.minKg*baseRate())}</b>. Sending to 2+ addresses: ${S.minKgMulti} kg × ${money(baseRate())} = <b>${money(S.minKgMulti*baseRate())}</b> per invoice. It updates automatically when you change the Sacks rate.</div>
      <h3 style="margin-top:14px">Customer offer prices (regular customers)</h3><div class="mut">Applied automatically when the sender's phone number matches.</div>
      <div class="tablewrap" style="margin-top:6px"><table class="list"><tr><th>Customer</th><th>Phone</th><th>Applies to</th><th>Over (kg)</th><th>Price per kg</th><th></th></tr>
      ${S.offers.map((o,i)=>`<tr><td><input data-o="${i}" data-f="name" value="${esc(o.name)}"></td><td><input data-o="${i}" data-f="phone" value="${esc(o.phone)}"></td>
@@ -652,7 +653,7 @@ function editInv(no){const inv=INV.find(i=>i.no===no);const v=prompt('Correct th
 function savePrice(final){
   const g=id=>document.getElementById(id);if(!g('p_cur'))return;
   S.currency=g('p_cur').value||'£';S.minKg=+g('p_min').value||0;S.minKgMulti=+g('p_minm').value||0;S.discountLimit=+g('p_dl').value||0;
-  document.querySelectorAll('[data-cb]').forEach(i=>{const [k,ix]=i.dataset.cb.split('|');S.catRates[k][+ix][i.dataset.f]=+i.value});S.minRate=+g('p_minrate').value||0;
+  document.querySelectorAll('[data-cb]').forEach(i=>{const [k,ix]=i.dataset.cb.split('|');S.catRates[k][+ix][i.dataset.f]=+i.value});
   document.querySelectorAll('[data-o]').forEach(i=>{const o=S.offers[+i.dataset.o];o[i.dataset.f]=(i.dataset.f==='over'||i.dataset.f==='perKg')?+i.value:i.value});
   document.querySelectorAll('[data-x]').forEach(i=>{const x=S.extras[+i.dataset.x];x[i.dataset.f]=i.dataset.f==='amt'?+i.value:i.value});
   document.querySelectorAll('[data-fx]').forEach(i=>{const x=S.fixed[+i.dataset.fx];x[i.dataset.f]=i.dataset.f==='price'?+i.value:i.value});
@@ -667,7 +668,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci7_settings','ci7_invoices','ci7_audit','ci7_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci8_settings','ci8_invoices','ci8_audit','ci8_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
