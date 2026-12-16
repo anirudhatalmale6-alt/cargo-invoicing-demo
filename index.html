@@ -174,30 +174,30 @@ const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Busine
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci9_settings',DEF_SETTINGS);
-let INV=load('ci9_invoices',null);
-let AUDIT=load('ci9_audit',[]);
-let seq=load('ci9_seq',1003);
-let seqC=load('ci9_seqc',1002);
-let CONT=load('ci9_cont',null);let SEL=new Set();
+let S=load('ci10_settings',DEF_SETTINGS);
+let INV=load('ci10_invoices',null);
+let AUDIT=load('ci10_audit',[]);
+let seq=load('ci10_seq',1003);
+let seqC=load('ci10_seqc',1002);
+let CONT=load('ci10_cont',null);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci9_settings',JSON.stringify(S));localStorage.setItem('ci9_invoices',JSON.stringify(INV));localStorage.setItem('ci9_audit',JSON.stringify(AUDIT));localStorage.setItem('ci9_seq',JSON.stringify(seq));localStorage.setItem('ci9_seqc',JSON.stringify(seqC));localStorage.setItem('ci9_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci10_settings',JSON.stringify(S));localStorage.setItem('ci10_invoices',JSON.stringify(INV));localStorage.setItem('ci10_audit',JSON.stringify(AUDIT));localStorage.setItem('ci10_seq',JSON.stringify(seq));localStorage.setItem('ci10_seqc',JSON.stringify(seqC));localStorage.setItem('ci10_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function nowStr(d){d=d?new Date(d):new Date();return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function cashOnly(ps){const p=(ps||[]).filter(x=>+x.a>0);return p.length>0&&p.every(x=>x.m==='cash')}
-function isC2(inv){return /^C2-/.test(inv.no||'')}
+function isC2(inv){return /^INVC-/.test(inv.no||'')}
 function custRef(inv){return isC2(inv)?'Ref. '+inv.tracking:inv.no}
-function nextNo(){return cashOnly(D.payments)?'C2-'+seqC:'INV-'+seq}
+function nextNo(){return cashOnly(D.payments)?'INVC-'+seqC:'INV-'+seq}
 function log(inv,who,what){AUDIT.unshift({inv,who,what,at:Date.now()});}
 
 /* seed sample invoices */
 if(!INV){
   const t=Date.now();
   INV=[
-   mkSeed('C2-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'House 12, Asafo Market Road',city:'Kumasi',phone:'+233 24 000 4444',phone2:'+233 20 000 7777',email:'',notes:'Call before delivery. Gate is blue.'},'Standard (all destinations)',
+   mkSeed('INVC-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'House 12, Asafo Market Road',city:'Kumasi',phone:'+233 24 000 4444',phone2:'+233 20 000 7777',email:'',notes:'Call before delivery. Gate is blue.'},'Standard (all destinations)',
      [{c:'sack',w:20},{c:'sack',w:18},{c:'sack',w:19},{c:'suit',w:26},{c:'suit',w:23},{c:'elec',d:'Domestic appliance',q:1,w:15},{c:'furn',d:'Furniture item',q:1,w:29},{c:'furn',d:'Furniture item',q:1,w:26},{c:'fixed',d:'Washing machine',q:1,p:100}],[{m:'cash',a:'rest',st:'Received'}]),
    mkSeed('INV-1001','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Plot 5, Wuse 2',city:'Abuja',phone:'+234 81 000 5555',phone2:'',email:'',notes:''},'Nigeria',
      [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Pending Verification'}]),
@@ -205,7 +205,7 @@ if(!INV){
      [{c:'suit',w:28},{c:'suit',w:26},{c:'cust',d:'Sewing machine',q:1,w:12,p:35}],[{m:'card',a:'rest',st:'Pending Verification'}])
   ];
   INV.forEach(i=>log(i.no,i.driver,'Invoice created and signed by customer'));
-  log('C2-1001','System','Invoice emailed to samuel@example.com');
+  log('INVC-1001','System','Invoice emailed to samuel@example.com');
   INV[0].container='GH-JAN-01';
   save();
 }
@@ -371,7 +371,7 @@ function renderStep(){
       <button class="btn sec sm" style="margin-top:8px" onclick="applyDisc()">Apply discount</button>
     </div>
     <div class="card"><h3>Invoice & tracking number</h3>
-      <label>Invoice number</label><div class="mut" style="padding:4px 0 6px">Given automatically when the invoice is submitted: INV- series, or C2- series if paid fully in cash. C2 numbers are only shown to the office, never to the customer.</div>
+      <label>Invoice number</label><div class="mut" style="padding:4px 0 6px">Given automatically when the invoice is submitted: INV- series, or INVC- series if paid fully in cash. INVC numbers are only shown to the office, never to the customer.</div>
       <label>Tracking number</label>
       <div class="row"><input id="trk" value="${esc(D.tracking)}" placeholder="Type or scan tracking number"><button class="btn sec" style="flex:0 0 auto" onclick="D.tracking=genTracking();renderStep()">Generate</button></div>
       <div class="mut" style="margin-top:4px">Type your own tracking number or generate one. Duplicates are blocked.</div>
@@ -599,7 +599,7 @@ function officeView(t){
     h+=`<div class="kpis"><div class="kpi"><span class="mut">Invoices</span><b>${today.length}</b></div><div class="kpi"><span class="mut">Total invoiced</span><b>${money(tot)}</b></div>
       <div class="kpi"><span class="mut">Waiting verification</span><b style="color:var(--warn)">${money(sumPending())}</b></div><div class="kpi"><span class="mut">Unpaid / part paid</span><b style="color:var(--bad)">${INV.filter(i=>{const p=payStatus(i);return p.k==='unpaid'||p.short}).length}</b></div></div>
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input style="flex:2;min-width:220px" placeholder="Search name, invoice no, tracking no, city or container" value="${esc(oQ)}" oninput="oQ=this.value;renderList()">
-      <select style="flex:1;min-width:140px" onchange="oS=this.value;renderList()">${[['all','All series'],['INV','INV series'],['C2','C2 cash series']].map(([v,l])=>`<option value="${v}" ${oS===v?'selected':''}>${l}</option>`).join('')}</select>
+      <select style="flex:1;min-width:140px" onchange="oS=this.value;renderList()">${[['all','All series'],['INV','INV series'],['C2','INVC cash series']].map(([v,l])=>`<option value="${v}" ${oS===v?'selected':''}>${l}</option>`).join('')}</select>
       <select style="flex:1;min-width:160px" onchange="oF=this.value;renderList()">${[['all','All statuses'],['paid','Paid'],['pend','Pending Verification'],['conf','Confirmed'],['part','Part paid'],['unpaid','Unpaid']].map(([v,l])=>`<option value="${v}" ${oF===v?'selected':''}>${l}</option>`).join('')}</select>
       <button class="btn sec" style="flex:0 0 auto" onclick="exportCsv()">Export Excel (CSV)</button></div>
     <div class="card" style="padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b id="selCount">${SEL.size} selected</b><span class="mut">Add selected shipments to container:</span>
@@ -717,7 +717,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci9_settings','ci9_invoices','ci9_audit','ci9_seq','ci9_seqc','ci9_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci10_settings','ci10_invoices','ci10_audit','ci10_seq','ci10_seqc','ci10_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
