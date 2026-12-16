@@ -178,17 +178,17 @@ const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Busine
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci18_settings',DEF_SETTINGS);
-let INV=load('ci18_invoices',null);
-let AUDIT=load('ci18_audit',[]);
-let seq=load('ci18_seq',1004);
-let seqC=load('ci18_seqc',1002);
-let CONT=load('ci18_cont',null);
-const PERMS=[['verify','Verify payments (mark confirmed)'],['edit','Edit invoice details'],['pricing','Change pricing & settings'],['hold','Put on hold / release holds'],['invc','See INVC (cash series) invoices'],['reports','See driver & cash reports'],['export','Export to Excel'],['containers','Manage containers & delivery sheets'],['status','Update tracking status'],['users','Manage users']];
+let S=load('ci19_settings',DEF_SETTINGS);
+let INV=load('ci19_invoices',null);
+let AUDIT=load('ci19_audit',[]);
+let seq=load('ci19_seq',1004);
+let seqC=load('ci19_seqc',1002);
+let CONT=load('ci19_cont',null);
+const PERMS=[['verify','Verify payments (mark confirmed)'],['edit','Edit invoice details'],['pricing','Change pricing & settings'],['hold','Put on hold / release holds'],['invc','See INVC (cash series) invoices'],['reports','See driver & cash reports'],['export','Export to Excel'],['containers','Manage containers & delivery sheets'],['costs','See & add container costs / profit'],['status','Update tracking status'],['users','Manage users']];
 const ROLES={admin:'Admin',office:'Office staff',driver:'Pickup driver',delivery:'Delivery agent'};
-let USERS=load('ci18_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']},{name:'Kumasi agent',login:'kumasi1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
+let USERS=load('ci19_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']},{name:'Kumasi agent',login:'kumasi1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci18_users',JSON.stringify(USERS));localStorage.setItem('ci18_settings',JSON.stringify(S));localStorage.setItem('ci18_invoices',JSON.stringify(INV));localStorage.setItem('ci18_audit',JSON.stringify(AUDIT));localStorage.setItem('ci18_seq',JSON.stringify(seq));localStorage.setItem('ci18_seqc',JSON.stringify(seqC));localStorage.setItem('ci18_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci19_users',JSON.stringify(USERS));localStorage.setItem('ci19_settings',JSON.stringify(S));localStorage.setItem('ci19_invoices',JSON.stringify(INV));localStorage.setItem('ci19_audit',JSON.stringify(AUDIT));localStorage.setItem('ci19_seq',JSON.stringify(seq));localStorage.setItem('ci19_seqc',JSON.stringify(seqC));localStorage.setItem('ci19_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -226,8 +226,9 @@ function mkSeed(no,trk,driver,at,sender,receiver,dest,items,payments){
 function sampleSig(){const c=document.createElement('canvas');c.width=400;c.height=120;const x=c.getContext('2d');x.strokeStyle='#123';x.lineWidth=2.5;x.beginPath();x.moveTo(30,80);
   for(let i=0;i<12;i++){x.quadraticCurveTo(50+i*25,20+Math.random()*80,70+i*25,60+Math.random()*30)}x.stroke();return c.toDataURL()}
 
+const COSTCATS=['Container / shipping line','Driver payments','Fuel','Packing materials','Customs & clearance','Delivery agent fees','Warehouse / rent','Other'];
 const CCOL=['#1d6fa5','#2e7d32','#c62828','#6a1b9a','#ef6c00','#00838f','#ad1457','#5d4037'];
-if(!CONT){CONT=[{name:'GH-JAN-01',dest:'Ghana',created:Date.now()-86400e3,color:CCOL[0]},{name:'NG-JAN-01',dest:'Nigeria',created:Date.now()-3600e3,color:CCOL[1]}];save()}
+if(!CONT){CONT=[{name:'GH-JAN-01',dest:'Ghana',created:Date.now()-86400e3,color:CCOL[0],costs:[{cat:'Container / shipping line',desc:'40ft container to Tema',amt:350,at:Date.now()-86400e3},{cat:'Driver payments',desc:'Collections week 1',amt:60,at:Date.now()-86400e3},{cat:'Fuel',desc:'Van fuel',amt:45,at:Date.now()-3600e3},{cat:'Packing materials',desc:'Tape, bags, boxes',amt:18,at:Date.now()-3600e3}]},{name:'NG-JAN-01',dest:'Nigeria',created:Date.now()-3600e3,color:CCOL[1]}];save()}
 function contColor(n){const c=CONT.find(x=>x.name===n);return (c&&c.color)||'#607d8b'}
 function contTag(n){return n?`<span class="tag" style="background:${contColor(n)};color:#fff">${esc(n)}</span>`:'-'}
 function isHeld(inv){if(inv.hold==='on')return true;if(inv.hold==='off')return false;return !!payStatus(inv).short}
@@ -725,10 +726,10 @@ function officeView(t){
   if(oTab==='cont'){
     h+=`<div class="card"><h3>Containers</h3><div class="mut" style="margin-bottom:8px">Group shipments by container, then download or send the delivery sheet to your agent at the destination. Prices are not shown on delivery sheets.</div>
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input id="newCont" placeholder="New container name, e.g. GH-FEB-01"><input id="newContDest" placeholder="Destination (optional)"><button class="btn" style="flex:0 0 auto" onclick="newContainer()">Create container</button></div>
-    <div class="tablewrap"><table class="list"><tr><th>Container</th><th>Destination</th><th class="num">Shipments</th><th class="num">Parcels</th><th class="num">Weight</th><th>Tracking status</th><th></th></tr>
-    ${CONT.map(c=>{const L=INV.filter(i=>i.container===c.name);return `<tr><td><div style="display:flex;align-items:center;gap:6px"><input type="color" value="${c.color||'#607d8b'}" title="Tag colour" style="width:34px;height:30px;padding:0;border:0" onchange="setContColor('${esc(c.name)}',this.value)">${contTag(c.name)}</div></td><td>${esc(c.dest||'')}</td><td class="num">${L.length}</td><td class="num">${L.reduce((a,i)=>a+parcelsOf(i),0)}</td><td class="num">${kg(L.reduce((a,i)=>a+calc(i).weight,0))}</td>
+    <div class="tablewrap"><table class="list"><tr><th>Container</th><th>Destination</th><th class="num">Shipments</th><th class="num">Parcels</th><th class="num">Weight</th><th class="num">Income</th><th class="num">Costs</th><th class="num">Profit</th><th>Tracking status</th><th></th></tr>
+    ${CONT.map(c=>{const L=INV.filter(i=>i.container===c.name);return `<tr><td><div style="display:flex;align-items:center;gap:6px"><input type="color" value="${c.color||'#607d8b'}" title="Tag colour" style="width:34px;height:30px;padding:0;border:0" onchange="setContColor('${esc(c.name)}',this.value)">${contTag(c.name)}</div></td><td>${esc(c.dest||'')}</td><td class="num">${L.length}</td><td class="num">${L.reduce((a,i)=>a+parcelsOf(i),0)}</td><td class="num">${kg(L.reduce((a,i)=>a+calc(i).weight,0))}</td>${(()=>{const f=contFin(c.name);return `<td class="num">${money(f.inc)}</td><td class="num">${money(f.cost)}</td><td class="num" style="color:${f.profit<0?'var(--bad)':'var(--ok)'}"><b>${money(f.profit)}</b></td>`})()}
       <td><div style="display:flex;gap:6px;align-items:center"><select id="cs_${esc(c.name)}" style="min-width:190px">${STATUSES.map(st=>`<option ${st===(c.status||'')?'selected':''}>${st}</option>`).join('')}</select><button class="btn ok sm" onclick="updateContStatus('${esc(c.name)}')">Update all</button></div>${c.status?`<div class="mut" style="font-size:12px;margin-top:3px">Now: ${esc(c.status)} · ${nowStr(c.statusAt)}</div>`:''}</td>
-      <td><button class="btn sm" onclick="showSheet('${esc(c.name)}')">Delivery sheet</button></td></tr>`}).join('')}</table></div>
+      <td><div style="display:flex;gap:6px"><button class="btn sm" onclick="showSheet('${esc(c.name)}')">Delivery sheet</button><button class="btn sec sm" onclick="showCosts('${esc(c.name)}')">Costs</button></div></td></tr>`}).join('')}</table></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt);margin-top:10px"><input id="notifyCust" type="checkbox" style="width:auto" checked> When I update a container, also notify the customers (email / SMS) about the new status</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt);margin-top:4px"><input id="waAfter" type="checkbox" style="width:auto"> After updating, open the WhatsApp sender for those customers</label>
     <div class="mut" style="margin-top:8px">To add shipments: go to Invoices, tick them, choose the container and click "Add to container".</div></div>`;
@@ -837,6 +838,19 @@ function addUser(){const n=document.getElementById('u_name').value.trim(),l=docu
 function togglePerm(i,p,on){const u=USERS[i];u.perms=u.perms.filter(x=>x!==p);if(on)u.perms.push(p);log('Users','Office (Admin)',`${u.login}: ${on?'allowed':'removed'} "${(PERMS.find(x=>x[0]===p)||[p,p])[1]}"`);save()}
 function emailAllRem(){let k=0;remDue().forEach(i=>{if(emailRem(i.no))k++});officeView('rem');toast(k+' reminder email(s) sent (demo)')}
 function saveRem(){S.remOn=document.getElementById('r_on').checked;S.remDays=document.getElementById('r_days').value;S.bankDetails=document.getElementById('r_bank').value;log('Settings','Office (Admin)','Payment reminder settings updated');save();officeView('rem');toast('Reminder settings saved')}
+function contFin(name){const c=CONT.find(x=>x.name===name)||{};const L=INV.filter(i=>i.container===name);const inc=L.reduce((a,i)=>a+(i.total||0),0);const recv=L.reduce((a,i)=>a+((i.total||0)-outstanding(i)),0);const cost=(c.costs||[]).reduce((a,x)=>a+(+x.amt||0),0);return {inc,recv,cost,profit:inc-cost,n:L.length}}
+function showCosts(name){const c=CONT.find(x=>x.name===name);c.costs=c.costs||[];const f=contFin(name);const byCat={};c.costs.forEach(x=>byCat[x.cat]=(byCat[x.cat]||0)+(+x.amt||0));
+  document.getElementById('modalBody').innerHTML=`<h3>Container costs ${contTag(name)}</h3>
+  <div class="kpis"><div class="kpi"><span class="mut">Income (${f.n} invoices)</span><b>${money(f.inc)}</b><span class="mut" style="font-size:12px">Received so far: ${money(f.recv)}</span></div><div class="kpi"><span class="mut">Costs</span><b style="color:var(--bad)">${money(f.cost)}</b></div><div class="kpi"><span class="mut">Profit</span><b style="color:${f.profit<0?'var(--bad)':'var(--ok)'}">${money(f.profit)}</b></div></div>
+  <div class="card"><h3>Add a cost</h3><div class="row" style="flex-wrap:wrap"><select id="cc_cat" style="max-width:230px">${COSTCATS.map(k=>`<option>${k}</option>`).join('')}</select><input id="cc_desc" placeholder="Description, e.g. diesel, driver name"><input id="cc_amount" type="number" step="0.01" min="0" placeholder="Amount" style="max-width:120px"><button class="btn" style="flex:0 0 auto" onclick="addCost('${esc(name)}')">Add</button></div></div>
+  <div class="tablewrap"><table class="list"><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount</th><th></th></tr>
+  ${c.costs.map((x,k)=>`<tr><td>${nowStr(x.at)}</td><td>${esc(x.cat)}</td><td>${esc(x.desc||'')}</td><td class="num">${money(x.amt)}</td><td><button class="x" style="height:30px;width:30px" onclick="delCost('${esc(name)}',${k})">×</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No costs added yet.</td></tr>'}
+  </table></div>
+  ${Object.keys(byCat).length?`<div class="card" style="margin-top:10px"><h3>By category</h3><table class="sumtable">${Object.entries(byCat).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${money(v)}</td></tr>`).join('')}<tr class="tot"><td>Total costs</td><td>${money(f.cost)}</td></tr></table></div>`:''}`;
+  document.getElementById('modal').classList.add('on')}
+function addCost(name){const c=CONT.find(x=>x.name===name);const a=+document.getElementById('cc_amount').value||0;if(!(a>0)){toast('Enter an amount');return}const x={cat:document.getElementById('cc_cat').value,desc:document.getElementById('cc_desc').value.trim(),amt:a,at:Date.now()};
+  c.costs=c.costs||[];c.costs.push(x);log('Container','Office (Admin)',`Cost added to ${name}: ${x.cat} ${money(a)}${x.desc?' ('+x.desc+')':''}`);save();showCosts(name);officeView()}
+function delCost(name,k){const c=CONT.find(x=>x.name===name);const x=c.costs.splice(k,1)[0];log('Container','Office (Admin)',`Cost removed from ${name}: ${x.cat} ${money(x.amt)}`);save();showCosts(name);officeView()}
 function setContColor(n,c){const x=CONT.find(y=>y.name===n);x.color=c;save();officeView()}
 function setHold(no,v){const i=INV.find(x=>x.no===no);if(v===null)delete i.hold;else i.hold=v;log(no,'Office (Admin)',v==='on'?'Put on delivery hold':v==='off'?'Delivery hold released (allowed to deliver)':'Delivery hold set back to automatic (by payment)');save();showInvoice(no,true);officeView()}
 function exportSheet(name,ag){ag=ag||'all';const rows=[['#','Tracking','Parcels','Parcel numbers','Receiver','Address','City/Village','Mobile 1','Mobile 2','Delivery notes','Sender']];
@@ -869,7 +883,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci18_settings','ci18_invoices','ci18_audit','ci18_seq','ci18_seqc','ci18_users','ci18_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci19_settings','ci19_invoices','ci19_audit','ci19_seq','ci19_seqc','ci19_users','ci19_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
