@@ -317,7 +317,8 @@ function renderStep(){
     h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from the previous invoice (${D.extraFor}). Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
       D.wodelyJob?`<div class="hint">Collection details filled in from Wodely job ${D.wodelyJob}. Add the receiver's details here at the address.</div>`:`<div class="hint">Returning customer? Type their phone number and tap Find. Try <b>07700 900321</b>.</div>`}
     <div class="card"><h3>Sender</h3>
-      <label>Phone</label><div class="row"><input id="s_phone" value="${esc(D.sender.phone)}" inputmode="tel" placeholder="Contact number"><button class="btn sec" style="flex:0 0 auto" onclick="lookup()">Find</button></div>
+      <label>Mobile 1</label><div class="row"><input id="s_phone" value="${esc(D.sender.phone)}" inputmode="tel" placeholder="Contact number"><button class="btn sec" style="flex:0 0 auto" onclick="lookup()">Find</button></div>
+      <label>Mobile 2</label><input id="s_phone2" value="${esc(D.sender.phone2||'')}" inputmode="tel" placeholder="Second number (optional)">
       <label>Full name</label><input id="s_name" value="${esc(D.sender.name)}" placeholder="Sender's full name">
       <label>Address</label><textarea id="s_addr" rows="2" placeholder="Address">${esc(D.sender.addr)}</textarea>
       <label>Email (invoice is sent here)</label><input id="s_email" type="email" value="${esc(D.sender.email)}" placeholder="name@example.com">
@@ -449,7 +450,7 @@ function lookup(){
 }
 function readStep0(){
   const g=id=>document.getElementById(id).value.trim();
-  D.sender={name:g('s_name'),addr:g('s_addr'),phone:g('s_phone'),email:g('s_email')};
+  D.sender={name:g('s_name'),addr:g('s_addr'),phone:g('s_phone'),phone2:g('s_phone2'),email:g('s_email')};
   D.receiver={name:g('r_name'),addr:g('r_addr'),city:g('r_city'),phone:g('r_phone'),phone2:g('r_phone2'),email:g('r_email'),notes:g('r_notes')};
   D.multi=document.getElementById('multi').checked;
 }
@@ -543,7 +544,7 @@ function invoiceDoc(inv,office){
   return `<div class="inv">
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
    <div class="meta"><h1>INVOICE</h1>${isC2(inv)&&!office?'':`<b>${inv.no}</b>${isC2(inv)?' <span class="tag t-part">cash series, office only</span>':''}<br>`}Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
-   <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}<br>${esc(inv.sender.email)}</div>
+   <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}${inv.sender.phone2?' / '+esc(inv.sender.phone2):''}<br>${esc(inv.sender.email)}</div>
    <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}${inv.receiver.city?'<br>'+esc(inv.receiver.city):''}<br>${esc(inv.receiver.phone)}${inv.receiver.phone2?' / '+esc(inv.receiver.phone2):''}${inv.receiver.email?'<br>'+esc(inv.receiver.email):''}${inv.receiver.notes?'<br><i>Note: '+esc(inv.receiver.notes)+'</i>':''}<br><span style="color:#667">Parcels: ${parcelsOf(inv)} (${esc(parcelRange(inv))})</span></div></div>
    <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
    <tr><td colspan="4"><b>Chargeable weight</b></td><td class="r"><b>${kg(c.weight)}</b></td></tr>${c.refW?`<tr><td colspan="4">Weight of custom and agreed-price items (reference only, not charged)</td><td class="r">${kg(c.refW)}</td></tr>`:''}</tbody></table>
@@ -665,7 +666,7 @@ function officeView(t){
 function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>p.st==='Pending Verification').reduce((a,p)=>a+p.a,0)}
 function renderList(){
   const q=oQ.toLowerCase().trim();
-  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name,i.receiver.city||'',i.container||''].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
+  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name,i.receiver.city||'',i.container||'',i.sender.phone||'',i.sender.phone2||'',i.receiver.phone||''].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
   document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th><input type="checkbox" style="width:auto" onclick="toggleAll(this.checked)"></th><th>Invoice</th><th>Tracking</th><th class="hide-m">Container</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
   ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td onclick="event.stopPropagation()"><input type="checkbox" style="width:auto" ${SEL.has(i.no)?'checked':''} onchange="toggleSel('${i.no}',this.checked)"></td><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${i.container?'<span class="tag t-conf">'+esc(i.container)+'</span>':'-'}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="12" class="mut">No invoices match.</td></tr>'}</table>`;
 }
