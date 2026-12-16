@@ -171,24 +171,24 @@ const JOBS=[
   {id:'WD-10425',time:'14:15',note:'Returning customer.',sender:{name:'Samuel Boateng',addr:'3 King St, Luton',postcode:'LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
   {id:'WD-10427',time:'16:00',mode:'air',note:'Booked as AIR cargo.',sender:{name:'Fatima Bello',addr:'5 Station Rd, Ilford',postcode:'IG1 4DR',phone:'07700 900555',email:'fatima@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
 ];
-const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',airRate:11,airMinKg:20,airFee:true,flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
+const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',remOn:true,remDays:'3,7,14',remEmail:true,bankDetails:'Your Cargo Company Ltd · Sort code 00-00-00 · Account 00000000',airRate:11,airMinKg:20,airFee:true,flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
   minRate:1.50,
   catRates:{sack:[{from:0,perKg:1.50}],box:[{from:0,perKg:2}],suit:[{from:0,perKg:2}],elec:[{from:0,perKg:3}],furn:[{from:0,perKg:3}],other:[{from:0,perKg:3}]},
   offers:[{name:'Samuel Boateng',phone:'07700 900321',cat:'sack',over:50,perKg:1.25}],serviceFee:4,feeOnFixed:true,
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci17_settings',DEF_SETTINGS);
-let INV=load('ci17_invoices',null);
-let AUDIT=load('ci17_audit',[]);
-let seq=load('ci17_seq',1004);
-let seqC=load('ci17_seqc',1002);
-let CONT=load('ci17_cont',null);
+let S=load('ci18_settings',DEF_SETTINGS);
+let INV=load('ci18_invoices',null);
+let AUDIT=load('ci18_audit',[]);
+let seq=load('ci18_seq',1004);
+let seqC=load('ci18_seqc',1002);
+let CONT=load('ci18_cont',null);
 const PERMS=[['verify','Verify payments (mark confirmed)'],['edit','Edit invoice details'],['pricing','Change pricing & settings'],['hold','Put on hold / release holds'],['invc','See INVC (cash series) invoices'],['reports','See driver & cash reports'],['export','Export to Excel'],['containers','Manage containers & delivery sheets'],['status','Update tracking status'],['users','Manage users']];
 const ROLES={admin:'Admin',office:'Office staff',driver:'Pickup driver',delivery:'Delivery agent'};
-let USERS=load('ci17_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']},{name:'Kumasi agent',login:'kumasi1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
+let USERS=load('ci18_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']},{name:'Kumasi agent',login:'kumasi1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci17_users',JSON.stringify(USERS));localStorage.setItem('ci17_settings',JSON.stringify(S));localStorage.setItem('ci17_invoices',JSON.stringify(INV));localStorage.setItem('ci17_audit',JSON.stringify(AUDIT));localStorage.setItem('ci17_seq',JSON.stringify(seq));localStorage.setItem('ci17_seqc',JSON.stringify(seqC));localStorage.setItem('ci17_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci18_users',JSON.stringify(USERS));localStorage.setItem('ci18_settings',JSON.stringify(S));localStorage.setItem('ci18_invoices',JSON.stringify(INV));localStorage.setItem('ci18_audit',JSON.stringify(AUDIT));localStorage.setItem('ci18_seq',JSON.stringify(seq));localStorage.setItem('ci18_seqc',JSON.stringify(seqC));localStorage.setItem('ci18_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -626,7 +626,7 @@ function showInvoice(no,office){
   document.getElementById('modalBody').innerHTML=`<div id="printArea">${invoiceDoc(inv,office)}</div>
    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="window.print()">Download / print PDF</button>
    ${office?`<button class="btn sec" onclick="resend('${no}')">Resend email</button><button class="btn sec" onclick="editInv('${no}')">Edit details</button>`:''}</div>
-   ${office?`<div class="card" style="margin-top:12px"><h3>Payments</h3>${inv.payments.length?inv.payments.map((p,i)=>`<div style="border-top:1px solid var(--line);padding:8px 0">
+   ${office?`<div class="card" style="margin-top:12px"><h3>Payments ${outstanding(inv)>0?`<span class="tag t-unpaid">${money(outstanding(inv))} outstanding</span> <button class="btn sec sm" onclick="emailRem('${no}');showInvoice('${no}',true);toast('Reminder emailed (demo)')">Email reminder</button> <button class="btn ok sm" onclick="waOne('${no}','rem');showInvoice('${no}',true)">WhatsApp reminder</button>`:''}</h3>${(inv.reminders||[]).length?`<div class="mut" style="font-size:12px">Reminders: ${(inv.reminders||[]).map(r=>nowStr(r.at)+' ('+r.ch+')').join(', ')}</div>`:''}${inv.payments.length?inv.payments.map((p,i)=>`<div style="border-top:1px solid var(--line);padding:8px 0">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b>${PM[p.m]}</b> · ${money(p.a)} · <span class="tag ${isWaiting(p)?(p.st==='Unpaid'?'t-unpaid':'t-pend'):'t-paid'}">${p.st}</span></div>
        ${isWaiting(p)?`<button class="btn ok sm" onclick="confirmPay('${no}',${i},true)">Mark Confirmed (money received)</button>`:''}</div>
        <div class="row" style="margin-top:6px"><input id="pn_${i}" value="${esc(p.note||'')}" placeholder="Comment, e.g. bank ref, date received"><button class="btn sec sm" style="flex:0 0 auto" onclick="savePayNote('${no}',${i})">Save comment</button></div></div>`).join(''):'<div class="mut">No payment recorded.</div>'}</div>`:''}
@@ -658,6 +658,7 @@ function officeView(t){
    <button class="${oTab==='rep'?'on':''}" onclick="officeView('rep')">Driver report</button>
    <button class="${oTab==='price'?'on':''}" onclick="officeView('price')">Pricing</button>
    <button class="${oTab==='audit'?'on':''}" onclick="officeView('audit')">Audit log</button>
+   <button class="${oTab==='rem'?'on':''}" onclick="officeView('rem')">Reminders${remDue().length?`<span class="cnt">${remDue().length}</span>`:''}</button>
    <button class="${oTab==='users'?'on':''}" onclick="officeView('users')">Users</button>
    <button class="btn sec sm" style="margin-left:auto" onclick="resetDemo()">Reset demo</button></div>`;
   if(failed.length)h+=`<div class="hint bad">${failed.length} invoice(s) could not be emailed: ${failed.map(i=>i.no).join(', ')}. Open the invoice to resend it.</div>`;
@@ -732,6 +733,22 @@ function officeView(t){
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt);margin-top:4px"><input id="waAfter" type="checkbox" style="width:auto"> After updating, open the WhatsApp sender for those customers</label>
     <div class="mut" style="margin-top:8px">To add shipments: go to Invoices, tick them, choose the container and click "Add to container".</div></div>`;
   }
+  if(oTab==='rem'){const L=remDue().sort((a,b)=>a.createdAt-b.createdAt);const tot=L.reduce((a,i)=>a+outstanding(i),0);
+    h+=`<div class="card"><h3>Payment reminders</h3><div class="mut" style="margin-bottom:8px">Every invoice with money still outstanding (unpaid, part paid or not yet verified). Reminders are sent automatically by email on the days you choose; WhatsApp reminders are one tap each.</div>
+    <div class="kpis"><div class="kpi"><span class="mut">Invoices with money outstanding</span><b>${L.length}</b></div><div class="kpi"><span class="mut">Total outstanding</span><b style="color:var(--bad)">${money(tot)}</b></div></div>
+    <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button class="btn" style="flex:0 0 auto" onclick="emailAllRem()">Email reminder to all (${L.filter(i=>i.sender.email).length})</button><button class="btn ok" style="flex:0 0 auto" onclick="waQueue(remDue().map(i=>i.no),'WhatsApp payment reminders','rem')">WhatsApp reminder to all (${L.filter(i=>i.sender.phone).length})</button></div>
+    <div class="tablewrap"><table class="list"><tr><th>Invoice</th><th>Customer</th><th class="num">Outstanding</th><th>Status</th><th>Invoice date</th><th>Reminders sent</th><th>Next automatic</th><th></th></tr>
+    ${L.map(i=>{const nr=nextRem(i);return `<tr><td><a href="#" onclick="showInvoice('${i.no}',true);return false">${i.no}</a></td><td>${esc(i.sender.name)}<div class="mut">${esc(i.sender.phone||'')}</div></td><td class="num"><b>${money(outstanding(i))}</b></td><td>${tag(i)}</td><td>${nowStr(i.createdAt)}</td>
+      <td>${(i.reminders||[]).length?(i.reminders||[]).map(r=>`<div class="mut" style="font-size:12px">${nowStr(r.at)} · ${r.ch}</div>`).join(''):'<span class="mut">None yet</span>'}</td><td>${S.remOn&&nr?nowStr(nr):'<span class="mut">-</span>'}</td>
+      <td><div style="display:flex;gap:6px"><button class="btn sec sm" onclick="emailRem('${i.no}');officeView('rem');toast('Reminder emailed (demo)')">Email</button><button class="btn ok sm" onclick="waOne('${i.no}','rem');officeView('rem')">WhatsApp</button></div></td></tr>`}).join('')||'<tr><td colspan="8" class="mut">Nothing outstanding. All invoices are paid.</td></tr>'}</table></div></div>
+    <div class="card"><h3>Automatic reminder settings</h3>
+      <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt)"><input id="r_on" type="checkbox" style="width:auto" ${S.remOn?'checked':''}> Send automatic email reminders</label>
+      <label>Send reminders this many days after the invoice (comma separated)</label><input id="r_days" value="${esc(S.remDays)}" style="max-width:220px">
+      <label>Bank details shown in reminders</label><input id="r_bank" value="${esc(S.bankDetails)}">
+      <div class="hint" style="margin-top:8px">Automatic emails are free. Fully automatic WhatsApp reminders (with no tap needed) need the official WhatsApp Business API and a Meta business account; Meta charges a small fee per message.</div>
+      <button class="btn ok" style="margin-top:8px" onclick="saveRem()">Save reminder settings</button>
+      <div class="mut" style="margin-top:10px">Preview of the reminder message:</div><div class="card" style="background:#f9fbfd;font-size:14px">${L[0]?esc(remMsg(L[0])):'(no outstanding invoices)'}</div></div>`;
+  }
   if(oTab==='users'){
     h+=`<div class="card"><h3>Users & permissions</h3><div class="mut" style="margin-bottom:8px">The admin creates a login for each person and ticks what they're allowed to do. Pickup drivers only see their own invoices. Delivery agents only see the containers given to them (no prices).</div>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><input id="u_name" placeholder="Full name"><input id="u_login" placeholder="Login / username"><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='office'?'selected':''}>${v}</option>`).join('')}</select><button class="btn" style="flex:0 0 auto" onclick="addUser()">Create user</button></div>
@@ -774,16 +791,23 @@ function agentName(l){const u=USERS.find(x=>x.login===l);return u?u.name:l}
 function waPhone(ph){let d=String(ph||'').replace(/[^0-9+]/g,'');if(d.startsWith('+'))return d.slice(1);d=d.replace(/[^0-9]/g,'');if(d.startsWith('00'))return d.slice(2);if(d.startsWith('0'))return '44'+d.slice(1);return d}
 function waMsg(inv){return `Hello ${inv.sender.name}, this is ${S.company}. Update on your shipment ${inv.tracking} to ${inv.receiver.name}${inv.receiver.city?', '+inv.receiver.city:''}: ${curStatus(inv)}. Track it here: https://yourcompany.com/track?ref=${inv.tracking}`}
 function waLink(inv){return `https://wa.me/${waPhone(inv.sender.phone)}?text=${encodeURIComponent(waMsg(inv))}`}
-function waOne(no){const i=INV.find(x=>x.no===no);window.open(waLink(i),'_blank');log(no,'Office (Admin)','WhatsApp status update opened ('+curStatus(i)+')');save()}
-let WAQ=[],WAD=new Set();
-function waQueue(nos,title){WAQ=nos.filter(no=>{const i=INV.find(x=>x.no===no);return i&&i.sender.phone});WAD=new Set();if(!WAQ.length){toast('No customers with a phone number selected');return}waRender(title)}
+function outstanding(inv){const got=inv.payments.filter(p=>!isWaiting(p)).reduce((a,p)=>a+(+p.a),0);return Math.max(0,Math.round(((inv.total||0)-got)*100)/100)}
+function remMsg(inv){return `Hello ${inv.sender.name}, this is ${S.company}. A friendly reminder that ${money(outstanding(inv))} is still outstanding for your shipment ${inv.tracking} to ${inv.receiver.name}. You can pay by bank transfer: ${S.bankDetails} (reference ${inv.tracking}). Your parcels can't be delivered until payment is received. Thank you!`}
+function waOne(no,kind){const i=INV.find(x=>x.no===no);const msg=kind==='rem'?remMsg(i):waMsg(i);window.open(`https://wa.me/${waPhone(i.sender.phone)}?text=${encodeURIComponent(msg)}`,'_blank');
+  if(kind==='rem'){i.reminders=(i.reminders||[]);i.reminders.push({at:Date.now(),ch:'WhatsApp'});log(no,'Office (Admin)','Payment reminder sent by WhatsApp ('+money(outstanding(i))+' outstanding)')}else log(no,'Office (Admin)','WhatsApp status update opened ('+curStatus(i)+')');save()}
+function emailRem(no,auto){const i=INV.find(x=>x.no===no);if(!i.sender.email){if(!auto)toast('No email address for this customer');return false}i.reminders=(i.reminders||[]);i.reminders.push({at:Date.now(),ch:'Email'+(auto?' (automatic)':'')});
+  log(no,auto?'System':'Office (Admin)',`Payment reminder emailed to ${i.sender.email} (${money(outstanding(i))} outstanding)`);save();return true}
+function remDue(){return INV.filter(i=>outstanding(i)>0&&i.hold!=='off')}
+function nextRem(i){const days=String(S.remDays).split(',').map(x=>+x.trim()).filter(x=>x>0).sort((a,b)=>a-b);const sent=(i.reminders||[]).length;const d=days[sent];return d==null?null:i.createdAt+d*86400e3}
+let WAQ=[],WAD=new Set(),WAK='';
+function waQueue(nos,title,kind){WAK=kind||'';WAQ=nos.filter(no=>{const i=INV.find(x=>x.no===no);return i&&i.sender.phone});WAD=new Set();if(!WAQ.length){toast('No customers with a phone number selected');return}waRender(title)}
 function waRender(title){const left=WAQ.filter(n=>!WAD.has(n));document.getElementById('modalBody').innerHTML=`<h3>${esc(title||'Send WhatsApp status updates')}</h3>
   <div class="mut" style="margin-bottom:8px">Each click opens WhatsApp with the message ready, then you tap Send. ${WAQ.length} customer${WAQ.length>1?'s':''}, ${WAD.size} done.</div>
   <button class="btn ok big" ${left.length?'':'disabled'} onclick="waNext()">${left.length?'Open next WhatsApp ('+(WAD.size+1)+' of '+WAQ.length+')':'All done ✓'}</button>
-  <div class="card" style="margin-top:10px">${WAQ.map(no=>{const i=INV.find(x=>x.no===no);return `<div class="job"><div><b>${esc(i.sender.name)}</b> · ${esc(i.tracking)}<div class="mut">${esc(i.sender.phone)} · ${esc(curStatus(i))}</div></div>${WAD.has(no)?'<span class="tag t-paid">Opened ✓</span>':`<button class="btn sec sm" onclick="waMark('${no}')">Open</button>`}</div>`}).join('')}</div>
+  <div class="card" style="margin-top:10px">${WAQ.map(no=>{const i=INV.find(x=>x.no===no);return `<div class="job"><div><b>${esc(i.sender.name)}</b> · ${esc(i.tracking)}<div class="mut">${esc(i.sender.phone)} · ${WAK==='rem'?money(outstanding(i))+' outstanding':esc(curStatus(i))}</div></div>${WAD.has(no)?'<span class="tag t-paid">Opened ✓</span>':`<button class="btn sec sm" onclick="waMark('${no}')">Open</button>`}</div>`}).join('')}</div>
   <div class="hint" style="margin-top:8px">Fully automatic sending to everyone in one click is also possible with the official WhatsApp Business API (needs a Meta business account; Meta charges a small fee per message).</div>`;
   document.getElementById('modal').classList.add('on')}
-function waMark(no){WAD.add(no);waOne(no);waRender()}
+function waMark(no){WAD.add(no);waOne(no,WAK);waRender()}
 function waNext(){const n=WAQ.find(x=>!WAD.has(x));if(n)waMark(n)}
 function assignAgent(name){const a=document.getElementById('agPick').value;const picks=[...document.querySelectorAll('.agSel:checked')].map(x=>x.value);if(!picks.length){toast('Tick shipments first');return}
   picks.forEach(no=>{const i=INV.find(x=>x.no===no);if(a==='__none'){if(i.agent)log(no,'Office (Admin)','Unassigned from delivery agent '+agentName(i.agent));delete i.agent}else{log(no,'Office (Admin)','Assigned to delivery agent '+agentName(a));i.agent=a}});
@@ -811,6 +835,8 @@ function setFlag(no){const i=INV.find(x=>x.no===no);const f=document.getElementB
 function addUser(){const n=document.getElementById('u_name').value.trim(),l=document.getElementById('u_login').value.trim(),r=document.getElementById('u_role').value;if(!n||!l){toast('Enter a name and a login');return}if(USERS.some(u=>u.login===l)){toast('That login already exists');return}
   USERS.push({name:n,login:l,role:r,active:true,perms:r==='admin'?PERMS.map(p=>p[0]):[]});log('Users','Office (Admin)',`User ${l} created (${ROLES[r]})`);save();officeView('users');toast('User created. A login link would be sent to them (demo)')}
 function togglePerm(i,p,on){const u=USERS[i];u.perms=u.perms.filter(x=>x!==p);if(on)u.perms.push(p);log('Users','Office (Admin)',`${u.login}: ${on?'allowed':'removed'} "${(PERMS.find(x=>x[0]===p)||[p,p])[1]}"`);save()}
+function emailAllRem(){let k=0;remDue().forEach(i=>{if(emailRem(i.no))k++});officeView('rem');toast(k+' reminder email(s) sent (demo)')}
+function saveRem(){S.remOn=document.getElementById('r_on').checked;S.remDays=document.getElementById('r_days').value;S.bankDetails=document.getElementById('r_bank').value;log('Settings','Office (Admin)','Payment reminder settings updated');save();officeView('rem');toast('Reminder settings saved')}
 function setContColor(n,c){const x=CONT.find(y=>y.name===n);x.color=c;save();officeView()}
 function setHold(no,v){const i=INV.find(x=>x.no===no);if(v===null)delete i.hold;else i.hold=v;log(no,'Office (Admin)',v==='on'?'Put on delivery hold':v==='off'?'Delivery hold released (allowed to deliver)':'Delivery hold set back to automatic (by payment)');save();showInvoice(no,true);officeView()}
 function exportSheet(name,ag){ag=ag||'all';const rows=[['#','Tracking','Parcels','Parcel numbers','Receiver','Address','City/Village','Mobile 1','Mobile 2','Delivery notes','Sender']];
@@ -843,7 +869,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci17_settings','ci17_invoices','ci17_audit','ci17_seq','ci17_seqc','ci17_users','ci17_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci18_settings','ci18_invoices','ci18_audit','ci18_seq','ci18_seqc','ci18_users','ci18_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
