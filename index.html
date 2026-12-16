@@ -61,6 +61,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--brand2);border-c
 .cats button.on .n{background:rgba(255,255,255,.25);color:#fff}
 .item{display:grid;grid-template-columns:1fr 70px 90px 36px;gap:6px;align-items:end;margin-bottom:6px}
 .item.simple{grid-template-columns:40px 1fr 36px}
+.item.fx{grid-template-columns:1fr 1fr 44px}.item.fx>div:first-child{grid-column:1/-1}
 .item .idx{align-self:center;font-weight:700;color:var(--mut)}
 .x{border:0;background:#fdecea;color:var(--bad);border-radius:8px;height:44px;cursor:pointer;font-size:18px}
 .sumtable{width:100%;border-collapse:collapse;font-size:15px}
@@ -150,27 +151,30 @@ table.list tr.click:hover{background:#f5f9fd}
 /* ---------- data ---------- */
 const CATS=[
   {k:'box',name:'Boxes',simple:true,unit:'Box'},
+  {k:'sack',name:'Sacks',simple:true,unit:'Sack'},
   {k:'suit',name:'Suitcases',simple:true,unit:'Suitcase'},
-  {k:'elec',name:'Electrical',simple:false},
+  {k:'elec',name:'Domestic appliances',simple:false},
   {k:'furn',name:'Furniture',simple:false},
+  {k:'fixed',name:'Fixed price',fixed:true},
   {k:'cust',name:'Custom',simple:false}
 ];
 const DRIVERS=['Driver Sam','Driver Ali','Driver Kofi'];
 const ME='Driver Sam';
 const JOBS=[
-  {id:'WD-10421',time:'10:30',sender:{name:'Grace Mensah',addr:'14 Elm Road, London E7 9QA',phone:'07700 900123',email:'grace@example.com'},receiver:{name:'Kwame Mensah',addr:'Plot 22, East Legon, Accra, Ghana',phone:'+233 20 000 1111',email:''}},
-  {id:'WD-10422',time:'12:00',sender:{name:'Daniel Okafor',addr:'7 Park Lane, Croydon CR0 2AB',phone:'07700 900456',email:'daniel@example.com'},receiver:{name:'Ada Okafor',addr:'5 Allen Avenue, Ikeja, Lagos, Nigeria',phone:'+234 80 000 2222',email:'ada@example.com'}},
-  {id:'WD-10425',time:'14:15',sender:{name:'Priya Shah',addr:'88 High Street, Leicester LE1 4FG',phone:'07700 900789',email:'priya@example.com'},receiver:{name:'Ravi Shah',addr:'12 MG Road, Ahmedabad, India',phone:'+91 98 0000 3333',email:''}}
+  {id:'WD-10421',time:'10:30',sender:{name:'Grace Mensah',addr:'14 Elm Road, London E7 9QA',phone:'07700 900123',email:'grace@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
+  {id:'WD-10422',time:'12:00',sender:{name:'Daniel Okafor',addr:'7 Park Lane, Croydon CR0 2AB',phone:'07700 900456',email:'daniel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
+  {id:'WD-10425',time:'14:15',sender:{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
 ];
-const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',perKg:2.50,minCharge:25,discountLimit:20,
+const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',perKg:2.50,minCharge:25,discountLimit:20,serviceFee:4,feeOnFixed:true,
+  fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:2.50},{dest:'Ghana',perKg:2.20},{dest:'Nigeria',perKg:2.40},{dest:'India',perKg:2.80}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci_settings',DEF_SETTINGS);
-let INV=load('ci_invoices',null);
-let AUDIT=load('ci_audit',[]);
-let seq=load('ci_seq',1004);
+let S=load('ci3_settings',DEF_SETTINGS);
+let INV=load('ci3_invoices',null);
+let AUDIT=load('ci3_audit',[]);
+let seq=load('ci3_seq',1004);
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci_settings',JSON.stringify(S));localStorage.setItem('ci_invoices',JSON.stringify(INV));localStorage.setItem('ci_audit',JSON.stringify(AUDIT));localStorage.setItem('ci_seq',JSON.stringify(seq))}
+function save(){localStorage.setItem('ci3_settings',JSON.stringify(S));localStorage.setItem('ci3_invoices',JSON.stringify(INV));localStorage.setItem('ci3_audit',JSON.stringify(AUDIT));localStorage.setItem('ci3_seq',JSON.stringify(seq))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -182,8 +186,8 @@ function log(inv,who,what){AUDIT.unshift({inv,who,what,at:Date.now()});}
 if(!INV){
   const t=Date.now();
   INV=[
-   mkSeed('INV-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'Kumasi, Ghana',phone:'+233 24 000 4444',email:''},'Ghana',
-     [{c:'box',w:22},{c:'box',w:18.5},{c:'box',w:25},{c:'suit',w:23}],[{m:'cash',a:'rest',st:'Received'}]),
+   mkSeed('INV-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'Kumasi, Ghana',phone:'+233 24 000 4444',email:''},'Standard (all destinations)',
+     [{c:'sack',w:20},{c:'sack',w:18},{c:'sack',w:19},{c:'suit',w:26},{c:'suit',w:23},{c:'elec',d:'Domestic appliance',q:1,w:15},{c:'furn',d:'Furniture item',q:1,w:29},{c:'furn',d:'Furniture item',q:1,w:26},{c:'fixed',d:'Washing machine',q:1,p:100}],[{m:'cash',a:'rest',st:'Received'}]),
    mkSeed('INV-1002','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Abuja, Nigeria',phone:'+234 81 000 5555',email:''},'Nigeria',
      [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Pending Verification'}]),
    mkSeed('INV-1003','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Lahore, Pakistan',phone:'+92 300 000 6666',email:''},'Standard (all destinations)',
@@ -195,7 +199,7 @@ if(!INV){
 }
 function mkSeed(no,trk,driver,at,sender,receiver,dest,items,payments){
   const inv={no,tracking:trk,wodelyJob:'',driver,createdAt:at,signedAt:at,sender,receiver,dest,
-    items:items.map(x=>({cat:x.c,desc:x.d||'',qty:x.q||1,w:x.w})),charges:[],discount:0,payments,signature:sampleSig(),emailStatus:'Sent',photos:0};
+    items:items.map(x=>({cat:x.c,desc:x.d||'',qty:x.q||1,w:x.w||0,p:x.p||0})),charges:[],discount:0,payments,signature:sampleSig(),emailStatus:'Sent',photos:0};
   inv.total=calc(inv).total;let paid=0;inv.payments.forEach(p=>{if(p.a==='rest')p.a=Math.round((inv.total-paid)*100)/100;paid+=p.a});return inv;
 }
 function sampleSig(){const c=document.createElement('canvas');c.width=400;c.height=120;const x=c.getContext('2d');x.strokeStyle='#123';x.lineWidth=2.5;x.beginPath();x.moveTo(30,80);
@@ -204,15 +208,18 @@ function sampleSig(){const c=document.createElement('canvas');c.width=400;c.heig
 /* ---------- pricing ---------- */
 function rateFor(dest){const r=S.rates.find(r=>r.dest===dest);return r?+r.perKg:+S.perKg}
 function calc(inv){
-  let w=0;const byCat={};
-  inv.items.forEach(it=>{const lw=(+it.qty||1)*(+it.w||0);w+=lw;byCat[it.cat]=(byCat[it.cat]||0)+lw});
+  let w=0,fixedT=0,fixedN=0,itemsN=0;const byCat={};
+  inv.items.forEach(it=>{const q=+it.qty||1;
+    if(it.cat==='fixed'){fixedT+=q*(+it.p||0);fixedN+=q;byCat.fixed=(byCat.fixed||0)+q*(+it.p||0);return}
+    const lw=q*(+it.w||0);w+=lw;itemsN+=q;byCat[it.cat]=(byCat[it.cat]||0)+lw});
+  const feeN=itemsN+(S.feeOnFixed?fixedN:0);const fee=feeN*(+S.serviceFee||0);
   const rate=rateFor(inv.dest);
   let freight=w*rate;let minApplied=false;
   if(w>0&&freight<S.minCharge){freight=+S.minCharge;minApplied=true}
   const ch=inv.charges.reduce((a,c)=>a+(+c.amt||0),0);
   const disc=+inv.discount||0;
-  const total=Math.max(0,freight+ch-disc);
-  return {weight:w,byCat,rate,freight,minApplied,charges:ch,discount:disc,total};
+  const total=Math.max(0,freight+fixedT+fee+ch-disc);
+  return {weight:w,byCat,rate,freight,minApplied,fixedT,fixedN,feeN,fee,charges:ch,discount:disc,total};
 }
 function payStatus(inv){
   const total=inv.total||calc(inv).total;
@@ -250,9 +257,9 @@ function driverHome(){
   <button class="btn big warn" onclick="startInvoice()">+ Create New Invoice</button>
   <div class="card" style="margin-top:12px">
     <h3>Today's jobs from Wodely</h3>
-    <div class="mut" style="margin-bottom:6px">Assigned to you in Wodely. Tap a job to start its invoice: the customer's details are filled in for you.</div>
-    ${JOBS.map(j=>`<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b><div class="mut">${esc(j.sender.addr)}<br>Job ${j.id}</div></div>
-      ${used.has(j.id)?'<span class="tag t-paid">Invoiced</span>':`<button class="btn sm" onclick="startInvoice('${j.id}')">Invoice</button>`}</div>`).join('')}
+    <div class="mut" style="margin-bottom:6px">Collections booked in Wodely. Tap Invoice and the collection details are filled in. You add the receiver at the address.</div>
+    ${JOBS.map(j=>{const n=INV.filter(i=>i.wodelyJob===j.id).length;return `<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b><div class="mut">${esc(j.sender.addr)}<br>Job ${j.id}${n?` · <b style="color:var(--ok)">${n} invoice${n>1?'s':''}</b>`:''}</div></div>
+      ${n?`<button class="btn sec sm" onclick="startInvoice('${j.id}')">+ Another receiver</button>`:`<button class="btn sm" onclick="startInvoice('${j.id}')">Invoice</button>`}</div>`}).join('')}
   </div>
   <div class="card">
     <h3>My invoices</h3>
@@ -262,19 +269,22 @@ function driverHome(){
 function blankParty(){return {name:'',addr:'',phone:'',email:''}}
 function startInvoice(jobId){
   const j=JOBS.find(x=>x.id===jobId);
-  D={no:'INV-'+(seq),tracking:'',trackAuto:true,wodelyJob:jobId||'',driver:ME,sender:j?{...j.sender}:blankParty(),receiver:j?{...j.receiver}:blankParty(),
-     dest:j?guessDest(j.receiver.addr):'Standard (all destinations)',items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
+  const prev=jobId?[...INV].reverse().find(i=>i.wodelyJob===jobId):null;
+  D={no:'INV-'+(seq),tracking:'',trackAuto:true,wodelyJob:jobId||'',driver:ME,sender:prev?{...prev.sender}:j?{...j.sender}:blankParty(),receiver:blankParty(),
+     dest:'Standard (all destinations)',extraFor:prev?prev.no:'',items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
   D.tracking=genTracking();
   step=0;curCat='box';renderStep();
 }
 function guessDest(a){a=(a||'').toLowerCase();const r=S.rates.find(r=>r.dest!=='Standard (all destinations)'&&a.includes(r.dest.toLowerCase()));return r?r.dest:'Standard (all destinations)'}
-function genTracking(){return 'TRK-'+(58800+seq+Math.floor(Math.random()*9))}
+function genTracking(){let t;do{t='TRK-'+(60000+Math.floor(Math.random()*40000))}while(INV.some(i=>i.tracking===t));return t}
 function stepBar(){return `<div class="steptitle">Step ${step+1} of ${STEPS.length} · ${D.no}</div><h2 style="margin-top:0">${STEPS[step]}</h2><div class="steps">${STEPS.map((s,i)=>`<div class="${i<=step?'done':''}"></div>`).join('')}</div>`}
 function renderStep(){
   const el=document.getElementById('driver');const c=calc(D);
   let h=stepBar();
   if(step===0){
-    h+=`${D.wodelyJob?`<div class="hint">Filled in from Wodely job ${D.wodelyJob}. Check and correct if needed.</div>`:`<div class="hint">Returning customer? Type their phone number and tap Find. Try <b>07700 900321</b>.</div>`}
+    const prevR=prevReceivers(D.sender.phone);
+    h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from ${D.extraFor}. Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
+      D.wodelyJob?`<div class="hint">Collection details filled in from Wodely job ${D.wodelyJob}. Add the receiver's details here at the address.</div>`:`<div class="hint">Returning customer? Type their phone number and tap Find. Try <b>07700 900321</b>.</div>`}
     <div class="card"><h3>Sender</h3>
       <label>Phone</label><div class="row"><input id="s_phone" value="${esc(D.sender.phone)}" inputmode="tel" placeholder="Contact number"><button class="btn sec" style="flex:0 0 auto" onclick="lookup()">Find</button></div>
       <label>Full name</label><input id="s_name" value="${esc(D.sender.name)}" placeholder="Sender's full name">
@@ -282,6 +292,7 @@ function renderStep(){
       <label>Email (invoice is sent here)</label><input id="s_email" type="email" value="${esc(D.sender.email)}" placeholder="name@example.com">
     </div>
     <div class="card"><h3>Receiver</h3>
+      ${prevR.length?`<div class="mut">Sent before to:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px">${prevR.map((r,k)=>`<button class="btn sec sm" onclick="pickReceiver(${k})">${esc(r.name)} · ${esc((r.addr||'').split(',').pop().trim())}</button>`).join('')}</div>`:''}
       <label>Full name</label><input id="r_name" value="${esc(D.receiver.name)}" placeholder="Receiver's full name">
       <label>Delivery address</label><textarea id="r_addr" rows="2" placeholder="Delivery address">${esc(D.receiver.addr)}</textarea>
       <div class="row"><div><label>Phone</label><input id="r_phone" value="${esc(D.receiver.phone)}" inputmode="tel"></div><div><label>Email</label><input id="r_email" type="email" value="${esc(D.receiver.email)}"></div></div>
@@ -291,14 +302,16 @@ function renderStep(){
   if(step===1){
     const cat=CATS.find(x=>x.k===curCat);const list=D.items.map((it,i)=>({...it,i})).filter(it=>it.cat===curCat);
     h+=`<div class="cats">${CATS.map(k=>{const n=D.items.filter(i=>i.cat===k.k).length;return `<button class="${k.k===curCat?'on':''}" onclick="saveItems();curCat='${k.k}';renderStep()">${k.name}<span class="n">${n}</span></button>`}).join('')}</div>
-    <div class="card"><h3>${cat.name} <span class="mut" style="font-weight:400">· <span id="liveCat">${kg(c.byCat[curCat]||0)}</span></span></h3>
+    <div class="card"><h3>${cat.name} <span class="mut" style="font-weight:400">· <span id="liveCat">${catSum(c)}</span></span></h3>
+    ${cat.fixed?'<div class="mut" style="margin-bottom:8px">Items charged at a set price instead of by weight. Prices are set by the office.</div>':''}
     ${list.length?'':`<div class="mut" style="margin-bottom:8px">No ${cat.name.toLowerCase()} added yet.</div>`}
-    ${list.map((it,n)=>cat.simple?
+    ${list.map((it,n)=>cat.fixed?fixedRow(it):cat.simple?
       `<div class="item simple"><div class="idx">#${n+1}</div><div><label>${cat.unit} ${n+1} weight (kg)</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div><button class="x" onclick="delItem(${it.i})">×</button></div>`:
       `<div class="item"><div><label>Description</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="${curCat==='elec'?'e.g. Fridge':curCat==='furn'?'e.g. Sofa':'Item'}" oninput="liveItem(this)"></div><div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div><div><label>Kg each</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div><button class="x" onclick="delItem(${it.i})">×</button></div>`).join('')}
-    <button class="btn sec" style="width:100%;margin-top:6px" onclick="addItem()">+ Add ${cat.simple?cat.unit.toLowerCase():'item'}</button>
+    <button class="btn sec" style="width:100%;margin-top:6px" onclick="addItem()">+ Add ${cat.simple?cat.unit.toLowerCase():cat.fixed?'fixed-price item':'item'}</button>
     </div>
-    <div class="card"><h3>Weight summary</h3><table class="sumtable">${CATS.map(k=>`<tr><td>${k.name} (${D.items.filter(i=>i.cat===k.k).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Total weight</td><td id="liveW">${kg(c.weight)}</td></tr></table></div>
+    <div class="card"><h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed).map(k=>`<tr><td>${k.name} (${D.items.filter(i=>i.cat===k.k).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Total weight</td><td id="liveW">${kg(c.weight)}</td></tr>
+      <tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr><tr><td>Items for service fee</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table></div>
     <div class="card"><h3>Photos (optional)</h3><div class="mut">Take photos of the boxes and items. They're attached to the invoice as proof of condition.</div><button class="btn sec" style="margin-top:8px" onclick="D.photos++;toast('Photo added (demo)');renderStep()">Take photo</button> <span class="mut">${D.photos} photo(s)</span></div>`;
   }
   if(step===2){
@@ -306,6 +319,8 @@ function renderStep(){
       <tr><td>Total weight</td><td>${kg(c.weight)}</td></tr>
       <tr><td>Rate (${esc(D.dest)})</td><td>${money(c.rate)} / kg</td></tr>
       <tr><td>Freight${c.minApplied?' <span class="mut">(minimum charge)</span>':''}</td><td>${money(c.freight)}</td></tr>
+      ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>`:''}
+      ${c.fee?`<tr><td>Service fee (${c.feeN} items × ${money(S.serviceFee)})</td><td>${money(c.fee)}</td></tr>`:''}
       ${D.charges.map(ch=>`<tr><td>${esc(ch.name)}</td><td>${money(ch.amt)}</td></tr>`).join('')}
       ${c.discount?`<tr><td>Discount</td><td>-${money(c.discount)}</td></tr>`:''}
       <tr class="tot"><td>Invoice total</td><td>${money(c.total)}</td></tr></table>
@@ -360,11 +375,23 @@ function renderStep(){
   if(step===3)payInfo();
   window.scrollTo(0,0);
 }
+function catSum(c){return curCat==='fixed'?money(c.byCat.fixed||0):kg(c.byCat[curCat]||0)}
+function fixedRow(it){const isP=S.fixed.some(f=>f.name===it.desc);
+  return `<div class="item fx"><div><label>Item</label><select onchange="pickFixed(${it.i},this.value)">${S.fixed.map(f=>`<option ${f.name===it.desc?'selected':''}>${esc(f.name)}</option>`).join('')}<option value="__other" ${isP?'':'selected'}>Other item...</option></select>
+   ${isP?'':`<input style="margin-top:6px" data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="Describe the item" oninput="liveItem(this)">`}</div>
+   <div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div>
+   <div><label>Price each</label><input type="number" min="0" step="0.5" inputmode="decimal" data-i="${it.i}" data-f="p" value="${it.p}" ${isP?'readonly style="background:#f3f6f9"':''} oninput="liveItem(this)"></div>
+   <button class="x" onclick="delItem(${it.i})">×</button></div>`}
+function pickFixed(i,v){saveItems();const it=D.items[i];if(v==='__other'){it.desc='';it.p=''}else{const f=S.fixed.find(f=>f.name===v);it.desc=f.name;it.p=f.price}renderStep()}
+function normPh(p){return String(p||'').replace(/[^0-9]/g,'')}
+function prevReceivers(ph){const n=normPh(ph);if(!n)return [];const seen={};const out=[];
+  [...INV].reverse().forEach(i=>{if(normPh(i.sender.phone)===n&&i.receiver.name&&!seen[i.receiver.name.toLowerCase()]){seen[i.receiver.name.toLowerCase()]=1;out.push({...i.receiver,dest:i.dest})}});return out}
+function pickReceiver(k){readStep0();const r=prevReceivers(D.sender.phone)[k];D.receiver={name:r.name,addr:r.addr,phone:r.phone,email:r.email};D.dest=r.dest||D.dest;renderStep();toast('Receiver filled in')}
 function lookup(){
   const ph=(document.getElementById('s_phone').value||'').replace(/\s/g,'');
   const hit=[...INV].reverse().find(i=>i.sender.phone.replace(/\s/g,'')===ph);
   if(!hit){toast('No previous invoices for this number');return}
-  D.sender={...hit.sender};D.receiver={...hit.receiver};D.dest=hit.dest;renderStep();toast('Details filled from invoice '+hit.no);
+  readStep0();D.sender={...hit.sender};renderStep();toast('Sender filled in. Pick a previous receiver or enter a new one');
 }
 function readStep0(){
   const g=id=>document.getElementById(id).value.trim();
@@ -372,12 +399,12 @@ function readStep0(){
   D.receiver={name:g('r_name'),addr:g('r_addr'),phone:g('r_phone'),email:g('r_email')};
   D.dest=document.getElementById('dest').value;
 }
-function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push({cat:curCat,desc:'',qty:1,w:''});renderStep();
+function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
   const ins=document.querySelectorAll('[data-f="'+(cat.simple?'w':'desc')+'"]');if(ins.length)ins[ins.length-1].focus()}
 function delItem(i){saveItems();D.items.splice(i,1);renderStep()}
 function saveItems(){document.querySelectorAll('[data-i]').forEach(inp=>{const it=D.items[+inp.dataset.i];if(it)it[inp.dataset.f]=inp.value})}
 function liveItem(inp){const it=D.items[+inp.dataset.i];it[inp.dataset.f]=inp.value;const c=calc(D);
-  const w=document.getElementById('liveW');if(w)w.textContent=kg(c.weight);const lc=document.getElementById('liveCat');if(lc)lc.textContent=kg(c.byCat[curCat]||0);document.getElementById('liveT').textContent=money(c.total);
+  const w=document.getElementById('liveW');if(w)w.textContent=kg(c.weight);const lc=document.getElementById('liveCat');if(lc)lc.textContent=catSum(c);document.getElementById('liveT').textContent=money(c.total);
   document.querySelector('.totalpill').firstChild.textContent=kg(c.weight)}
 function toggleExtra(i,on){const x=S.extras[i];D.charges=D.charges.filter(c=>c.name!==x.name);if(on)D.charges.push({...x});renderStep()}
 function applyDisc(){const v=+document.getElementById('disc').value||0;D.discReason=document.getElementById('discReason').value;
@@ -402,7 +429,8 @@ function clearSig(){const cv=document.getElementById('sig');sigCtx.clearRect(0,0
 function validate(){
   if(step===0){readStep0();if(!D.sender.name||!D.sender.phone)return 'Enter at least the sender name and phone';if(!D.receiver.name||!D.receiver.addr)return 'Enter the receiver name and delivery address';
     if(D.sender.email&&!/^\S+@\S+\.\S+$/.test(D.sender.email))return 'Sender email looks wrong'}
-  if(step===1){saveItems();D.items=D.items.filter(i=>+i.w>0||i.desc);if(!D.items.length)return 'Add at least one item with a weight';if(D.items.some(i=>!(+i.w>0)))return 'Every item needs a weight'}
+  if(step===1){saveItems();D.items=D.items.filter(i=>i.cat==='fixed'||+i.w>0||i.desc);if(!D.items.length)return 'Add at least one item';
+    if(D.items.some(i=>i.cat!=='fixed'&&!(+i.w>0)))return 'Every item needs a weight';if(D.items.some(i=>i.cat==='fixed'&&(!(+i.p>0)||!i.desc)))return 'Fixed-price items need a description and a price'}
   if(step===2){D.tracking=document.getElementById('trk').value.trim();if(!D.tracking)return 'Enter or generate a tracking number';
     if(INV.some(i=>i.tracking.toLowerCase()===D.tracking.toLowerCase()))return 'Tracking number '+D.tracking+' is already used on another invoice'}
   if(step===3){const c=calc(D);if(!D.split)D.payments[0].a=c.total;
@@ -415,7 +443,7 @@ function back(){if(step===0)return;if(step===1)saveItems();if(step===2){const t=
 function finalise(preview){
   const c=calc(D);
   return {no:D.no,tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
-    items:D.items.map(i=>({...i,qty:+i.qty||1,w:+i.w})),charges:D.charges.map(x=>({...x})),discount:c.discount,discReason:D.discReason,
+    items:D.items.map(i=>({...i,qty:+i.qty||1,w:i.cat==='fixed'?0:+i.w,p:+i.p||0})),charges:D.charges.map(x=>({...x})),discount:c.discount,discReason:D.discReason,
     payments:D.payments.filter(p=>+p.a>0).map(p=>({m:p.m,a:+p.a,st:p.m==='cash'?'Received':'Pending Verification'})),signature:D.signature,photos:D.photos,total:c.total,emailStatus:preview?'':'Sent'};
 }
 function submitInv(){
@@ -430,6 +458,7 @@ function submitInv(){
   save();
   setTimeout(()=>doneScreen(inv),500);
 }
+function anotherReceiver(no){const p=INV.find(i=>i.no===no);startInvoice(p.wodelyJob||undefined);if(!p.wodelyJob){D.sender={...p.sender};D.extraFor=p.no;renderStep()}}
 function doneScreen(inv){
   hideBottom();
   const wa=`https://wa.me/${(inv.sender.phone||'').replace(/[^0-9]/g,'').replace(/^0/,'44')}?text=`+encodeURIComponent(`Hello ${inv.sender.name}, thank you for choosing ${S.company}. Your invoice ${inv.no} (${money(inv.total)}), tracking number ${inv.tracking}: https://invoice.yourcompany.com/i/${inv.no}`);
@@ -440,6 +469,7 @@ function doneScreen(inv){
     <div style="margin-top:6px">${tag(inv)}</div>
   </div>
   <div class="row" style="margin-bottom:12px"><a class="btn ok" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn sec" onclick="showInvoice('${inv.no}')">View / print PDF</button></div>
+  <button class="btn big sec" style="margin-bottom:10px" onclick="anotherReceiver('${inv.no}')">+ Same collection, another receiver</button>
   <button class="btn big" onclick="driverHome()">Back to my jobs</button>
   <div class="hint" style="margin-top:12px">Now switch to <b>Office</b> at the top to see this invoice arrive in the back office.</div>`;
   window.scrollTo(0,0);
@@ -450,18 +480,21 @@ function invoiceDoc(inv){
   const c=calc(inv);const st=payStatus(inv);
   let rows='';
   CATS.forEach(k=>{const its=inv.items.filter(i=>i.cat===k.k);if(!its.length)return;
-    rows+=`<tr class="catrow"><td colspan="4">${k.name}</td><td class="r">${kg(c.byCat[k.k])}</td></tr>`;
-    its.forEach((it,n)=>{rows+=`<tr><td>${k.simple?k.unit+' '+(n+1):esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${kg(it.w)}</td><td></td><td class="r">${kg((it.qty||1)*it.w)}</td></tr>`})});
+    rows+=`<tr class="catrow"><td colspan="3">${k.name}</td><td class="r">${k.fixed?money(c.byCat.fixed):''}</td><td class="r">${k.fixed?'':kg(c.byCat[k.k])}</td></tr>`;
+    its.forEach((it,n)=>{rows+=k.fixed?`<tr><td>${esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">-</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">-</td></tr>`:
+      `<tr><td>${k.simple?k.unit+' '+(n+1):esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${kg(it.w)}</td><td></td><td class="r">${kg((it.qty||1)*it.w)}</td></tr>`})});
   return `<div class="inv">
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
    <div class="meta"><h1>INVOICE</h1><b>${inv.no}</b><br>Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
    <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}<br>${esc(inv.sender.email)}</div>
    <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}<br>${esc(inv.receiver.phone)}<br>${esc(inv.receiver.email)}</div></div>
-   <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th></th><th class="r">Weight</th></tr></thead><tbody>${rows}
+   <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
    <tr><td colspan="4"><b>Total weight</b></td><td class="r"><b>${kg(c.weight)}</b></td></tr></tbody></table>
    <div class="bottom">
     <div><table>
       <tr><td>Freight: ${kg(c.weight)} × ${money(c.rate)}/kg (${esc(inv.dest)})${c.minApplied?' (minimum charge)':''}</td><td class="r">${money(c.freight)}</td></tr>
+      ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td class="r">${money(c.fixedT)}</td></tr>`:''}
+      ${c.fee?`<tr><td>Service fee: ${c.feeN} items × ${money(S.serviceFee)}</td><td class="r">${money(c.fee)}</td></tr>`:''}
       ${inv.charges.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${money(x.amt)}</td></tr>`).join('')}
       ${c.discount?`<tr><td>Discount${inv.discReason?' ('+esc(inv.discReason)+')':''}</td><td class="r">-${money(c.discount)}</td></tr>`:''}
       <tr><td><b style="font-size:15px">TOTAL</b></td><td class="r"><b style="font-size:15px">${money(c.total)}</b></td></tr></table>
@@ -525,6 +558,12 @@ function officeView(t){
      <h3 style="margin-top:14px">Price per kg by destination</h3>
      ${S.rates.map((r,i)=>`<div class="row" style="margin-bottom:6px"><input data-r="${i}" data-f="dest" value="${esc(r.dest)}" ${i===0?'disabled':''}><input data-r="${i}" data-f="perKg" type="number" step="0.05" value="${r.perKg}" style="max-width:130px"></div>`).join('')}
      <button class="btn sec sm" onclick="savePrice();S.rates.push({dest:'New destination',perKg:S.perKg});officeView('price')">+ Add destination</button>
+     <h3 style="margin-top:14px">Service fee</h3>
+     <div class="row" style="flex-wrap:wrap;align-items:center"><div><label>Service fee per item</label><input id="p_fee" type="number" step="0.5" value="${S.serviceFee}"></div>
+     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:22px"><input id="p_feefix" type="checkbox" style="width:auto" ${S.feeOnFixed?'checked':''}> Also charge it on fixed-price items</label></div>
+     <h3 style="margin-top:14px">Fixed-price items</h3>
+     ${S.fixed.map((x,i)=>`<div class="row" style="margin-bottom:6px"><input data-fx="${i}" data-f="name" value="${esc(x.name)}"><input data-fx="${i}" data-f="price" type="number" step="0.5" value="${x.price}" style="max-width:130px"></div>`).join('')}
+     <button class="btn sec sm" onclick="savePrice();S.fixed.push({name:'New item',price:50});officeView('price')">+ Add fixed-price item</button>
      <h3 style="margin-top:14px">Additional charges drivers can add</h3>
      ${S.extras.map((x,i)=>`<div class="row" style="margin-bottom:6px"><input data-x="${i}" data-f="name" value="${esc(x.name)}"><input data-x="${i}" data-f="amt" type="number" step="0.5" value="${x.amt}" style="max-width:130px"></div>`).join('')}
      <button class="btn sec sm" onclick="savePrice();S.extras.push({name:'New charge',amt:5});officeView('price')">+ Add charge</button>
@@ -543,8 +582,8 @@ function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>p.st==='Pendin
 function renderList(){
   const q=oQ.toLowerCase().trim();
   const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)).sort((a,b)=>b.createdAt-a.createdAt);
-  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th>Invoice</th><th>Tracking</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
-  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">No invoices match.</td></tr>'}</table>`;
+  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th>Invoice</th><th>Tracking</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
+  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No invoices match.</td></tr>'}</table>`;
 }
 function confirmPay(no,k,fromModal){const inv=INV.find(i=>i.no===no);const p=inv.payments[k];p.st='Confirmed';log(no,'Office (Admin)',`${PM[p.m]} payment ${money(p.a)} verified and marked Confirmed`);save();toast(`${PM[p.m]} payment confirmed on ${no}`);
   if(fromModal)showInvoice(no,true);officeView()}
@@ -557,6 +596,8 @@ function savePrice(final){
   S.currency=g('p_cur').value||'£';S.minCharge=+g('p_min').value||0;S.discountLimit=+g('p_dl').value||0;
   document.querySelectorAll('[data-r]').forEach(i=>{const r=S.rates[+i.dataset.r];r[i.dataset.f]=i.dataset.f==='perKg'?+i.value:i.value});S.perKg=S.rates[0].perKg;
   document.querySelectorAll('[data-x]').forEach(i=>{const x=S.extras[+i.dataset.x];x[i.dataset.f]=i.dataset.f==='amt'?+i.value:i.value});
+  document.querySelectorAll('[data-fx]').forEach(i=>{const x=S.fixed[+i.dataset.fx];x[i.dataset.f]=i.dataset.f==='price'?+i.value:i.value});
+  S.serviceFee=+g('p_fee').value||0;S.feeOnFixed=g('p_feefix').checked;
   S.company=g('p_co').value;S.address=g('p_addr').value;S.phone=g('p_ph').value;S.email=g('p_em').value;
   document.getElementById('coName').textContent=S.company;
   if(final){log('Settings','Office (Admin)','Pricing / company settings updated');save();toast('Settings saved. New invoices use these prices')}
@@ -567,7 +608,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci_settings','ci_invoices','ci_audit','ci_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci3_settings','ci3_invoices','ci3_audit','ci3_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
