@@ -174,32 +174,37 @@ const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Busine
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci8_settings',DEF_SETTINGS);
-let INV=load('ci8_invoices',null);
-let AUDIT=load('ci8_audit',[]);
-let seq=load('ci8_seq',1004);
+let S=load('ci9_settings',DEF_SETTINGS);
+let INV=load('ci9_invoices',null);
+let AUDIT=load('ci9_audit',[]);
+let seq=load('ci9_seq',1003);
+let seqC=load('ci9_seqc',1002);
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci8_settings',JSON.stringify(S));localStorage.setItem('ci8_invoices',JSON.stringify(INV));localStorage.setItem('ci8_audit',JSON.stringify(AUDIT));localStorage.setItem('ci8_seq',JSON.stringify(seq))}
+function save(){localStorage.setItem('ci9_settings',JSON.stringify(S));localStorage.setItem('ci9_invoices',JSON.stringify(INV));localStorage.setItem('ci9_audit',JSON.stringify(AUDIT));localStorage.setItem('ci9_seq',JSON.stringify(seq));localStorage.setItem('ci9_seqc',JSON.stringify(seqC))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function nowStr(d){d=d?new Date(d):new Date();return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+function cashOnly(ps){const p=(ps||[]).filter(x=>+x.a>0);return p.length>0&&p.every(x=>x.m==='cash')}
+function isC2(inv){return /^C2-/.test(inv.no||'')}
+function custRef(inv){return isC2(inv)?'Ref. '+inv.tracking:inv.no}
+function nextNo(){return cashOnly(D.payments)?'C2-'+seqC:'INV-'+seq}
 function log(inv,who,what){AUDIT.unshift({inv,who,what,at:Date.now()});}
 
 /* seed sample invoices */
 if(!INV){
   const t=Date.now();
   INV=[
-   mkSeed('INV-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'Kumasi, Ghana',phone:'+233 24 000 4444',email:''},'Standard (all destinations)',
+   mkSeed('C2-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'Kumasi, Ghana',phone:'+233 24 000 4444',email:''},'Standard (all destinations)',
      [{c:'sack',w:20},{c:'sack',w:18},{c:'sack',w:19},{c:'suit',w:26},{c:'suit',w:23},{c:'elec',d:'Domestic appliance',q:1,w:15},{c:'furn',d:'Furniture item',q:1,w:29},{c:'furn',d:'Furniture item',q:1,w:26},{c:'fixed',d:'Washing machine',q:1,p:100}],[{m:'cash',a:'rest',st:'Received'}]),
-   mkSeed('INV-1002','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Abuja, Nigeria',phone:'+234 81 000 5555',email:''},'Nigeria',
+   mkSeed('INV-1001','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Abuja, Nigeria',phone:'+234 81 000 5555',email:''},'Nigeria',
      [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Pending Verification'}]),
-   mkSeed('INV-1003','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Lahore, Pakistan',phone:'+92 300 000 6666',email:''},'Standard (all destinations)',
+   mkSeed('INV-1002','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Lahore, Pakistan',phone:'+92 300 000 6666',email:''},'Standard (all destinations)',
      [{c:'suit',w:28},{c:'suit',w:26},{c:'cust',d:'Sewing machine',q:1,w:12,p:35}],[{m:'card',a:'rest',st:'Pending Verification'}])
   ];
   INV.forEach(i=>log(i.no,i.driver,'Invoice created and signed by customer'));
-  log('INV-1001','System','Invoice emailed to samuel@example.com');
+  log('C2-1001','System','Invoice emailed to samuel@example.com');
   save();
 }
 function mkSeed(no,trk,driver,at,sender,receiver,dest,items,payments){
@@ -282,21 +287,21 @@ function driverHome(){
   </div>
   <div class="card">
     <h3>My invoices</h3>
-    ${mine.length?mine.map(i=>`<div class="job" style="cursor:pointer" onclick="showInvoice('${i.no}')"><div><b>${i.no}</b> · ${esc(i.sender.name)}<div class="mut">${nowStr(i.createdAt)} · ${money(i.total)} · ${i.tracking}</div></div>${tag(i)}</div>`).join(''):'<div class="mut">No invoices yet today. Create one above.</div>'}
+    ${mine.length?mine.map(i=>`<div class="job" style="cursor:pointer" onclick="showInvoice('${i.no}')"><div><b>${isC2(i)?esc(i.tracking):i.no}</b> · ${esc(i.sender.name)}<div class="mut">${nowStr(i.createdAt)} · ${money(i.total)}${isC2(i)?'':' · '+i.tracking}</div></div>${tag(i)}</div>`).join(''):'<div class="mut">No invoices yet today. Create one above.</div>'}
   </div>`;
 }
 function blankParty(){return {name:'',addr:'',phone:'',email:''}}
 function startInvoice(jobId){
   const j=JOBS.find(x=>x.id===jobId);
   const prev=jobId?[...INV].reverse().find(i=>i.wodelyJob===jobId):null;
-  D={no:'INV-'+(seq),tracking:'',trackAuto:true,wodelyJob:jobId||'',driver:ME,sender:prev?{...prev.sender}:j?{...j.sender}:blankParty(),receiver:blankParty(),
-     dest:'Standard (all destinations)',extraFor:prev?prev.no:'',multi:!!prev,items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
+  D={no:'',tracking:'',trackAuto:true,wodelyJob:jobId||'',driver:ME,sender:prev?{...prev.sender}:j?{...j.sender}:blankParty(),receiver:blankParty(),
+     dest:'Standard (all destinations)',extraFor:prev?custRef(prev):'',multi:!!prev,items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
   D.tracking=genTracking();
   step=0;curCat='box';renderStep();
 }
 function guessDest(a){a=(a||'').toLowerCase();const r=S.rates.find(r=>r.dest!=='Standard (all destinations)'&&a.includes(r.dest.toLowerCase()));return r?r.dest:'Standard (all destinations)'}
 function genTracking(){let t;do{t='TRK-'+(60000+Math.floor(Math.random()*40000))}while(INV.some(i=>i.tracking===t));return t}
-function stepBar(){return `<div class="steptitle">Step ${step+1} of ${STEPS.length} · ${D.no}</div><h2 style="margin-top:0">${STEPS[step]}</h2><div class="steps">${STEPS.map((s,i)=>`<div class="${i<=step?'done':''}"></div>`).join('')}</div>`}
+function stepBar(){return `<div class="steptitle">Step ${step+1} of ${STEPS.length} · New invoice</div><h2 style="margin-top:0">${STEPS[step]}</h2><div class="steps">${STEPS.map((s,i)=>`<div class="${i<=step?'done':''}"></div>`).join('')}</div>`}
 function renderStep(){
   const el=document.getElementById('driver');const c=calc(D);
   let h=stepBar();
@@ -304,7 +309,7 @@ function renderStep(){
   if(jobNote&&step<=1)h+=`<div class="hint warn"><b>Office note from Wodely:</b> ${esc(jobNote)}</div>`;
   if(step===0){
     const prevR=prevReceivers(D.sender.phone);
-    h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from ${D.extraFor}. Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
+    h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from the previous invoice (${D.extraFor}). Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
       D.wodelyJob?`<div class="hint">Collection details filled in from Wodely job ${D.wodelyJob}. Add the receiver's details here at the address.</div>`:`<div class="hint">Returning customer? Type their phone number and tap Find. Try <b>07700 900321</b>.</div>`}
     <div class="card"><h3>Sender</h3>
       <label>Phone</label><div class="row"><input id="s_phone" value="${esc(D.sender.phone)}" inputmode="tel" placeholder="Contact number"><button class="btn sec" style="flex:0 0 auto" onclick="lookup()">Find</button></div>
@@ -357,7 +362,7 @@ function renderStep(){
       <button class="btn sec sm" style="margin-top:8px" onclick="applyDisc()">Apply discount</button>
     </div>
     <div class="card"><h3>Invoice & tracking number</h3>
-      <label>Invoice number (automatic)</label><input value="${D.no}" disabled>
+      <label>Invoice number</label><div class="mut" style="padding:4px 0 6px">Given automatically when the invoice is submitted: INV- series, or C2- series if paid fully in cash. C2 numbers are only shown to the office, never to the customer.</div>
       <label>Tracking number</label>
       <div class="row"><input id="trk" value="${esc(D.tracking)}" placeholder="Type or scan tracking number"><button class="btn sec" style="flex:0 0 auto" onclick="D.tracking=genTracking();renderStep()">Generate</button></div>
       <div class="mut" style="margin-top:4px">Type your own tracking number or generate one. Duplicates are blocked.</div>
@@ -380,7 +385,7 @@ function renderStep(){
   }
   if(step===4){
     h+=`<div class="card"><h3>Customer, please sign below</h3>
-      <div class="mut" style="margin-bottom:8px">I confirm the items, weights and amount of ${money(c.total)} on invoice ${D.no}.</div>
+      <div class="mut" style="margin-bottom:8px">I confirm the items, weights and amount of ${money(c.total)} for tracking number ${esc(D.tracking)}.</div>
       <canvas id="sig" class="sigbox"></canvas>
       <div class="row" style="margin-top:8px"><input id="signName" placeholder="Name of person signing" value="${esc(D.signName||D.sender.name)}"><button class="btn sec" style="flex:0 0 auto" onclick="clearSig()">Clear</button></div>
       ${D.signedAt?`<div class="mut" style="margin-top:6px">Signed ${nowStr(D.signedAt)}</div>`:''}
@@ -485,14 +490,14 @@ function next(){const e=validate();if(e){toast(e);return}step++;renderStep()}
 function back(){if(step===0)return;if(step===1)saveItems();if(step===2){const t=document.getElementById('trk');if(t)D.tracking=t.value.trim()}step--;renderStep()}
 function finalise(preview){
   const c=calc(D);
-  return {no:D.no,tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
+  return {no:nextNo(),tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
     items:D.items.map(i=>({...i,qty:+i.qty||1,w:i.cat==='fixed'?0:(+i.w||0),p:+i.p||0})),charges:D.charges.map(x=>({...x})),discount:c.discount,discReason:D.discReason,
     payments:D.payments.filter(p=>+p.a>0).map(p=>({m:p.m,a:+p.a,st:p.m==='cash'?'Received':'Pending Verification'})),signature:D.signature,photos:D.photos,total:c.total,emailStatus:preview?'':'Sent'};
 }
 function submitInv(){
   const b=document.getElementById('submitBtn');if(b.disabled)return;b.disabled=true;b.textContent='Submitting...';
-  if(INV.some(i=>i.no===D.no||i.tracking===D.tracking)){toast('This invoice was already submitted');return}
-  const inv=finalise(false);INV.push(inv);seq++;
+  if(INV.some(i=>i.tracking===D.tracking)){toast('This invoice was already submitted');return}
+  const inv=finalise(false);INV.push(inv);if(isC2(inv))seqC++;else seq++;
   log(inv.no,ME,'Invoice created and signed by '+(inv.signName||'customer'));
   inv.payments.forEach(p=>log(inv.no,ME,`${PM[p.m]} payment ${money(p.a)} recorded (${p.st})`));
   if(inv.discount)log(inv.no,ME,`Discount ${money(inv.discount)}: ${inv.discReason}`);
@@ -502,13 +507,13 @@ function submitInv(){
   save();
   setTimeout(()=>doneScreen(inv),500);
 }
-function anotherReceiver(no){const p=INV.find(i=>i.no===no);startInvoice(p.wodelyJob||undefined);if(!p.wodelyJob){D.sender={...p.sender};D.extraFor=p.no}D.multi=true;renderStep()}
+function anotherReceiver(no){const p=INV.find(i=>i.no===no);startInvoice(p.wodelyJob||undefined);if(!p.wodelyJob){D.sender={...p.sender};D.extraFor=custRef(p)}D.multi=true;renderStep()}
 function doneScreen(inv){
   hideBottom();
-  const wa=`https://wa.me/${(inv.sender.phone||'').replace(/[^0-9]/g,'').replace(/^0/,'44')}?text=`+encodeURIComponent(`Hello ${inv.sender.name}, thank you for choosing ${S.company}. Your invoice ${inv.no} (${money(inv.total)}), tracking number ${inv.tracking}: https://invoice.yourcompany.com/i/${inv.no}`);
+  const wa=`https://wa.me/${(inv.sender.phone||'').replace(/[^0-9]/g,'').replace(/^0/,'44')}?text=`+encodeURIComponent(`Hello ${inv.sender.name}, thank you for choosing ${S.company}. Your invoice ${isC2(inv)?'':inv.no+' '}(${money(inv.total)}), tracking number ${inv.tracking}: https://invoice.yourcompany.com/i/${inv.no}`);
   document.getElementById('driver').innerHTML=`
   <div class="card" style="text-align:center;border-color:#b7dfc2;background:#f1faf3">
-    <div style="font-size:44px">✓</div><h2 style="margin:0">Invoice ${inv.no} submitted</h2>
+    <div style="font-size:44px">✓</div><h2 style="margin:0">Invoice submitted</h2><div class="mut">${isC2(inv)?'Tracking '+esc(inv.tracking):inv.no+' · Tracking '+esc(inv.tracking)}</div>
     <div class="mut" style="margin:6px 0">${inv.sender.email?'PDF emailed to <b>'+esc(inv.sender.email)+'</b> (demo)':'No email entered: share it on WhatsApp instead'}<br>${inv.wodelyJob?'Tracking number added to Wodely job '+inv.wodelyJob:''}</div>
     <div style="margin-top:6px">${tag(inv)}</div>
   </div>
@@ -520,7 +525,7 @@ function doneScreen(inv){
 }
 
 /* ---------- invoice document ---------- */
-function invoiceDoc(inv){
+function invoiceDoc(inv,office){
   const c=calc(inv);const st=payStatus(inv);
   let rows='';
   CATS.forEach(k=>{const its=inv.items.filter(i=>i.cat===k.k);if(!its.length)return;
@@ -529,7 +534,7 @@ function invoiceDoc(inv){
       `<tr><td>${k.simple?k.unit+' '+(n+1):esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${kg(it.w)}</td><td></td><td class="r">${kg((it.qty||1)*it.w)}</td></tr>`})});
   return `<div class="inv">
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
-   <div class="meta"><h1>INVOICE</h1><b>${inv.no}</b><br>Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
+   <div class="meta"><h1>INVOICE</h1>${isC2(inv)&&!office?'':`<b>${inv.no}</b>${isC2(inv)?' <span class="tag t-part">cash series, office only</span>':''}<br>`}Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
    <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}<br>${esc(inv.sender.email)}</div>
    <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}<br>${esc(inv.receiver.phone)}<br>${esc(inv.receiver.email)}</div></div>
    <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
@@ -556,7 +561,7 @@ function invoiceDoc(inv){
 }
 function showInvoice(no,office){
   const inv=INV.find(i=>i.no===no);const au=AUDIT.filter(a=>a.inv===no);
-  document.getElementById('modalBody').innerHTML=`<div id="printArea">${invoiceDoc(inv)}</div>
+  document.getElementById('modalBody').innerHTML=`<div id="printArea">${invoiceDoc(inv,office)}</div>
    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="window.print()">Download / print PDF</button>
    ${office?`<button class="btn sec" onclick="resend('${no}')">Resend email</button><button class="btn sec" onclick="editInv('${no}')">Edit details</button>`:''}</div>
    ${office&&inv.payments.some(p=>p.st==='Pending Verification')?`<div class="card" style="margin-top:12px"><h3>Verify payments</h3>${inv.payments.map((p,i)=>p.st==='Pending Verification'?`<div class="job"><div>${PM[p.m]} · ${money(p.a)}</div><button class="btn ok sm" onclick="confirmPay('${no}',${i},true)">Mark Confirmed</button></div>`:'').join('')}</div>`:''}
@@ -566,7 +571,7 @@ function showInvoice(no,office){
 function closeModal(){document.getElementById('modal').classList.remove('on')}
 
 /* ---------- OFFICE ---------- */
-let oTab='inv',oQ='',oF='all';
+let oTab='inv',oQ='',oF='all',oS='all';
 function officeView(t){
   oTab=t||oTab;
   const pend=INV.filter(i=>i.payments.some(p=>p.st==='Pending Verification'));
@@ -584,6 +589,7 @@ function officeView(t){
     h+=`<div class="kpis"><div class="kpi"><span class="mut">Invoices</span><b>${today.length}</b></div><div class="kpi"><span class="mut">Total invoiced</span><b>${money(tot)}</b></div>
       <div class="kpi"><span class="mut">Waiting verification</span><b style="color:var(--warn)">${money(sumPending())}</b></div><div class="kpi"><span class="mut">Unpaid / part paid</span><b style="color:var(--bad)">${INV.filter(i=>{const p=payStatus(i);return p.k==='unpaid'||p.short}).length}</b></div></div>
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input style="flex:2;min-width:220px" placeholder="Search name, invoice no or tracking no" value="${esc(oQ)}" oninput="oQ=this.value;renderList()">
+      <select style="flex:1;min-width:140px" onchange="oS=this.value;renderList()">${[['all','All series'],['INV','INV series'],['C2','C2 cash series']].map(([v,l])=>`<option value="${v}" ${oS===v?'selected':''}>${l}</option>`).join('')}</select>
       <select style="flex:1;min-width:160px" onchange="oF=this.value;renderList()">${[['all','All statuses'],['paid','Paid'],['pend','Pending Verification'],['conf','Confirmed'],['part','Part paid'],['unpaid','Unpaid']].map(([v,l])=>`<option value="${v}" ${oF===v?'selected':''}>${l}</option>`).join('')}</select>
       <button class="btn sec" style="flex:0 0 auto" onclick="exportCsv()">Export Excel (CSV)</button></div>
     <div class="tablewrap" id="listWrap"></div>`;
@@ -640,7 +646,7 @@ function officeView(t){
 function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>p.st==='Pending Verification').reduce((a,p)=>a+p.a,0)}
 function renderList(){
   const q=oQ.toLowerCase().trim();
-  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)).sort((a,b)=>b.createdAt-a.createdAt);
+  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
   document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th>Invoice</th><th>Tracking</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
   ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No invoices match.</td></tr>'}</table>`;
 }
@@ -668,7 +674,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci8_settings','ci8_invoices','ci8_audit','ci8_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci9_settings','ci9_invoices','ci9_audit','ci9_seq','ci9_seqc'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
