@@ -128,7 +128,7 @@ table.list tr.click:hover{background:#f5f9fd}
 
 <div class="topbar">
   <div class="logo">C</div>
-  <div class="name"><span id="coName">Your Cargo Company</span><small id="subTitle">Driver app</small></div>
+  <div class="name"><span id="coName">Your Cargo Company</span><small id="subTitle">Pickup driver app</small></div>
   <div class="switch">
     <button id="swDriver" class="on" onclick="setMode('driver')">Driver</button>
     <button id="swOffice" onclick="setMode('office')">Office</button>
@@ -185,7 +185,7 @@ let seq=load('ci16_seq',1004);
 let seqC=load('ci16_seqc',1002);
 let CONT=load('ci16_cont',null);
 const PERMS=[['verify','Verify payments (mark confirmed)'],['edit','Edit invoice details'],['pricing','Change pricing & settings'],['hold','Put on hold / release holds'],['invc','See INVC (cash series) invoices'],['reports','See driver & cash reports'],['export','Export to Excel'],['containers','Manage containers & delivery sheets'],['status','Update tracking status'],['users','Manage users']];
-const ROLES={admin:'Admin',office:'Office staff',driver:'Collection driver',delivery:'Delivery driver / agent'};
+const ROLES={admin:'Admin',office:'Office staff',driver:'Pickup driver',delivery:'Delivery agent'};
 let USERS=load('ci16_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
 function save(){localStorage.setItem('ci16_users',JSON.stringify(USERS));localStorage.setItem('ci16_settings',JSON.stringify(S));localStorage.setItem('ci16_invoices',JSON.stringify(INV));localStorage.setItem('ci16_audit',JSON.stringify(AUDIT));localStorage.setItem('ci16_seq',JSON.stringify(seq));localStorage.setItem('ci16_seqc',JSON.stringify(seqC));localStorage.setItem('ci16_cont',JSON.stringify(CONT))}
@@ -297,7 +297,7 @@ function setStatus(inv,st,by){inv.statusHist=inv.statusHist||[];if(curStatus(inv
 /* ---------- mode ---------- */
 let mode='driver';
 function setMode(m){mode=m;['driver','office','track'].forEach(x=>{document.getElementById('sw'+x[0].toUpperCase()+x.slice(1)).classList.toggle('on',m===x);document.getElementById(x).classList.toggle('hidden',m!==x)});
-  document.getElementById('subTitle').textContent=m==='driver'?'Driver app':m==='office'?'Back office':'Customer tracking page';
+  document.getElementById('subTitle').textContent=m==='driver'?'Pickup driver app':m==='office'?'Back office':'Customer tracking page';
   if(m==='driver'){driverHome()}else if(m==='office'){hideBottom();officeView(oTab)}else{hideBottom();trackPage()}window.scrollTo(0,0)}
 function trackPage(q){const el=document.getElementById('track');const inv=q?INV.find(i=>i.tracking.toLowerCase()===q.trim().toLowerCase()):null;
   el.innerHTML=`<h2>Track your shipment</h2><div class="mut" style="margin-bottom:8px">This page would sit on your website. Customers type their tracking number.</div>
@@ -732,7 +732,7 @@ function officeView(t){
     <div class="mut" style="margin-top:8px">To add shipments: go to Invoices, tick them, choose the container and click "Add to container".</div></div>`;
   }
   if(oTab==='users'){
-    h+=`<div class="card"><h3>Users & permissions</h3><div class="mut" style="margin-bottom:8px">The admin creates a login for each person and ticks what they're allowed to do. Collection drivers only see their own invoices. Delivery drivers / agents only see the containers given to them (no prices).</div>
+    h+=`<div class="card"><h3>Users & permissions</h3><div class="mut" style="margin-bottom:8px">The admin creates a login for each person and ticks what they're allowed to do. Pickup drivers only see their own invoices. Delivery agents only see the containers given to them (no prices).</div>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><input id="u_name" placeholder="Full name"><input id="u_login" placeholder="Login / username"><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='office'?'selected':''}>${v}</option>`).join('')}</select><button class="btn" style="flex:0 0 auto" onclick="addUser()">Create user</button></div>
     <div class="tablewrap"><table class="list"><tr><th>User</th><th>Role</th>${PERMS.map(p=>`<th style="white-space:normal;font-size:10px;max-width:80px">${p[1]}</th>`).join('')}<th>Active</th></tr>
     ${USERS.map((u,i)=>`<tr><td><b>${esc(u.name)}</b><div class="mut">${esc(u.login)}</div></td><td>${ROLES[u.role]}${u.role==='delivery'?`<div class="mut" style="white-space:normal">Containers: ${esc((u.containers||[]).join(', ')||'none')}</div>`:''}</td>
