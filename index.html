@@ -179,8 +179,9 @@ let INV=load('ci9_invoices',null);
 let AUDIT=load('ci9_audit',[]);
 let seq=load('ci9_seq',1003);
 let seqC=load('ci9_seqc',1002);
+let CONT=load('ci9_cont',null);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci9_settings',JSON.stringify(S));localStorage.setItem('ci9_invoices',JSON.stringify(INV));localStorage.setItem('ci9_audit',JSON.stringify(AUDIT));localStorage.setItem('ci9_seq',JSON.stringify(seq));localStorage.setItem('ci9_seqc',JSON.stringify(seqC))}
+function save(){localStorage.setItem('ci9_settings',JSON.stringify(S));localStorage.setItem('ci9_invoices',JSON.stringify(INV));localStorage.setItem('ci9_audit',JSON.stringify(AUDIT));localStorage.setItem('ci9_seq',JSON.stringify(seq));localStorage.setItem('ci9_seqc',JSON.stringify(seqC));localStorage.setItem('ci9_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -196,15 +197,16 @@ function log(inv,who,what){AUDIT.unshift({inv,who,what,at:Date.now()});}
 if(!INV){
   const t=Date.now();
   INV=[
-   mkSeed('C2-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'Kumasi, Ghana',phone:'+233 24 000 4444',email:''},'Standard (all destinations)',
+   mkSeed('C2-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'House 12, Asafo Market Road',city:'Kumasi',phone:'+233 24 000 4444',phone2:'+233 20 000 7777',email:'',notes:'Call before delivery. Gate is blue.'},'Standard (all destinations)',
      [{c:'sack',w:20},{c:'sack',w:18},{c:'sack',w:19},{c:'suit',w:26},{c:'suit',w:23},{c:'elec',d:'Domestic appliance',q:1,w:15},{c:'furn',d:'Furniture item',q:1,w:29},{c:'furn',d:'Furniture item',q:1,w:26},{c:'fixed',d:'Washing machine',q:1,p:100}],[{m:'cash',a:'rest',st:'Received'}]),
-   mkSeed('INV-1001','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Abuja, Nigeria',phone:'+234 81 000 5555',email:''},'Nigeria',
+   mkSeed('INV-1001','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Plot 5, Wuse 2',city:'Abuja',phone:'+234 81 000 5555',phone2:'',email:'',notes:''},'Nigeria',
      [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Pending Verification'}]),
-   mkSeed('INV-1002','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Lahore, Pakistan',phone:'+92 300 000 6666',email:''},'Standard (all destinations)',
+   mkSeed('INV-1002','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Street 4, Model Town',city:'Lahore',phone:'+92 300 000 6666',phone2:'+92 321 000 8888',email:'',notes:'Deliver after 5pm'},'Standard (all destinations)',
      [{c:'suit',w:28},{c:'suit',w:26},{c:'cust',d:'Sewing machine',q:1,w:12,p:35}],[{m:'card',a:'rest',st:'Pending Verification'}])
   ];
   INV.forEach(i=>log(i.no,i.driver,'Invoice created and signed by customer'));
   log('C2-1001','System','Invoice emailed to samuel@example.com');
+  INV[0].container='GH-JAN-01';
   save();
 }
 function mkSeed(no,trk,driver,at,sender,receiver,dest,items,payments){
@@ -215,6 +217,9 @@ function mkSeed(no,trk,driver,at,sender,receiver,dest,items,payments){
 function sampleSig(){const c=document.createElement('canvas');c.width=400;c.height=120;const x=c.getContext('2d');x.strokeStyle='#123';x.lineWidth=2.5;x.beginPath();x.moveTo(30,80);
   for(let i=0;i<12;i++){x.quadraticCurveTo(50+i*25,20+Math.random()*80,70+i*25,60+Math.random()*30)}x.stroke();return c.toDataURL()}
 
+if(!CONT){CONT=[{name:'GH-JAN-01',dest:'Ghana',created:Date.now()-86400e3},{name:'NG-JAN-01',dest:'Nigeria',created:Date.now()-3600e3}];save()}
+function parcelsOf(inv){return inv.items.reduce((a,i)=>a+(+i.qty||1),0)}
+function parcelRange(inv){const n=parcelsOf(inv);return n>1?inv.tracking+'/1-'+n:inv.tracking+'/1'}
 /* ---------- pricing ---------- */
 function baseRate(){const b=S.catRates.sack&&[...S.catRates.sack].sort((a,b)=>a.from-b.from)[0];return b?+b.perKg:0}
 function bandFor(k,w){const t=[...(S.catRates[k]||[{from:0,perKg:0}])].sort((a,b)=>a.from-b.from);let r=t[0];t.forEach(x=>{if(w>=+x.from)r=x});return r}
@@ -290,7 +295,7 @@ function driverHome(){
     ${mine.length?mine.map(i=>`<div class="job" style="cursor:pointer" onclick="showInvoice('${i.no}')"><div><b>${isC2(i)?esc(i.tracking):i.no}</b> · ${esc(i.sender.name)}<div class="mut">${nowStr(i.createdAt)} · ${money(i.total)}${isC2(i)?'':' · '+i.tracking}</div></div>${tag(i)}</div>`).join(''):'<div class="mut">No invoices yet today. Create one above.</div>'}
   </div>`;
 }
-function blankParty(){return {name:'',addr:'',phone:'',email:''}}
+function blankParty(){return {name:'',addr:'',city:'',phone:'',phone2:'',email:'',notes:''}}
 function startInvoice(jobId){
   const j=JOBS.find(x=>x.id===jobId);
   const prev=jobId?[...INV].reverse().find(i=>i.wodelyJob===jobId):null;
@@ -318,10 +323,13 @@ function renderStep(){
       <label>Email (invoice is sent here)</label><input id="s_email" type="email" value="${esc(D.sender.email)}" placeholder="name@example.com">
     </div>
     <div class="card"><h3>Receiver</h3>
-      ${prevR.length?`<div class="mut">Sent before to:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px">${prevR.map((r,k)=>`<button class="btn sec sm" onclick="pickReceiver(${k})">${esc(r.name)} · ${esc((r.addr||'').split(',').pop().trim())}</button>`).join('')}</div>`:''}
+      ${prevR.length?`<div class="mut">Sent before to:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px">${prevR.map((r,k)=>`<button class="btn sec sm" onclick="pickReceiver(${k})">${esc(r.name)} · ${esc(r.city||(r.addr||'').split(',').pop().trim())}</button>`).join('')}</div>`:''}
       <label>Full name</label><input id="r_name" value="${esc(D.receiver.name)}" placeholder="Receiver's full name">
-      <label>Delivery address</label><textarea id="r_addr" rows="2" placeholder="Delivery address">${esc(D.receiver.addr)}</textarea>
-      <div class="row"><div><label>Phone</label><input id="r_phone" value="${esc(D.receiver.phone)}" inputmode="tel"></div><div><label>Email</label><input id="r_email" type="email" value="${esc(D.receiver.email)}"></div></div>
+      <label>Delivery address</label><textarea id="r_addr" rows="2" placeholder="House / street / area">${esc(D.receiver.addr)}</textarea>
+      <label>City / Village</label><input id="r_city" value="${esc(D.receiver.city||'')}" placeholder="City or village">
+      <div class="row"><div><label>Mobile 1</label><input id="r_phone" value="${esc(D.receiver.phone)}" inputmode="tel"></div><div><label>Mobile 2</label><input id="r_phone2" value="${esc(D.receiver.phone2||'')}" inputmode="tel"></div></div>
+      <label>Email</label><input id="r_email" type="email" value="${esc(D.receiver.email)}">
+      <label>Delivery notes</label><textarea id="r_notes" rows="2" placeholder="e.g. Call before delivery, landmark">${esc(D.receiver.notes||'')}</textarea>
       <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:12px"><input id="multi" type="checkbox" style="width:auto" ${D.multi?'checked':''}> Customer is sending to more than one address (minimum ${S.minKgMulti} kg per invoice instead of ${S.minKg} kg)</label>
     </div>`;
   }
@@ -432,7 +440,7 @@ function pickFixed(i,v){saveItems();const it=D.items[i];if(v==='__other'){it.des
 function normPh(p){return String(p||'').replace(/[^0-9]/g,'')}
 function prevReceivers(ph){const n=normPh(ph);if(!n)return [];const seen={};const out=[];
   [...INV].reverse().forEach(i=>{if(normPh(i.sender.phone)===n&&i.receiver.name&&!seen[i.receiver.name.toLowerCase()]){seen[i.receiver.name.toLowerCase()]=1;out.push({...i.receiver,dest:i.dest})}});return out}
-function pickReceiver(k){readStep0();const r=prevReceivers(D.sender.phone)[k];D.receiver={name:r.name,addr:r.addr,phone:r.phone,email:r.email};D.dest=r.dest||D.dest;renderStep();toast('Receiver filled in')}
+function pickReceiver(k){readStep0();const r=prevReceivers(D.sender.phone)[k];D.receiver={name:r.name,addr:r.addr,city:r.city||'',phone:r.phone,phone2:r.phone2||'',email:r.email,notes:r.notes||''};D.dest=r.dest||D.dest;renderStep();toast('Receiver filled in')}
 function lookup(){
   const ph=(document.getElementById('s_phone').value||'').replace(/\s/g,'');
   const hit=[...INV].reverse().find(i=>i.sender.phone.replace(/\s/g,'')===ph);
@@ -442,7 +450,7 @@ function lookup(){
 function readStep0(){
   const g=id=>document.getElementById(id).value.trim();
   D.sender={name:g('s_name'),addr:g('s_addr'),phone:g('s_phone'),email:g('s_email')};
-  D.receiver={name:g('r_name'),addr:g('r_addr'),phone:g('r_phone'),email:g('r_email')};
+  D.receiver={name:g('r_name'),addr:g('r_addr'),city:g('r_city'),phone:g('r_phone'),phone2:g('r_phone2'),email:g('r_email'),notes:g('r_notes')};
   D.multi=document.getElementById('multi').checked;
 }
 function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.custom?{cat:'cust',desc:'',qty:1,w:'',p:''}:curCat==='furn'?{cat:'furn',desc:'',qty:1,w:'',p:'',agreed:false}:cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
@@ -536,7 +544,7 @@ function invoiceDoc(inv,office){
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
    <div class="meta"><h1>INVOICE</h1>${isC2(inv)&&!office?'':`<b>${inv.no}</b>${isC2(inv)?' <span class="tag t-part">cash series, office only</span>':''}<br>`}Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
    <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}<br>${esc(inv.sender.email)}</div>
-   <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}<br>${esc(inv.receiver.phone)}<br>${esc(inv.receiver.email)}</div></div>
+   <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}${inv.receiver.city?'<br>'+esc(inv.receiver.city):''}<br>${esc(inv.receiver.phone)}${inv.receiver.phone2?' / '+esc(inv.receiver.phone2):''}${inv.receiver.email?'<br>'+esc(inv.receiver.email):''}${inv.receiver.notes?'<br><i>Note: '+esc(inv.receiver.notes)+'</i>':''}<br><span style="color:#667">Parcels: ${parcelsOf(inv)} (${esc(parcelRange(inv))})</span></div></div>
    <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
    <tr><td colspan="4"><b>Chargeable weight</b></td><td class="r"><b>${kg(c.weight)}</b></td></tr>${c.refW?`<tr><td colspan="4">Weight of custom and agreed-price items (reference only, not charged)</td><td class="r">${kg(c.refW)}</td></tr>`:''}</tbody></table>
    <div class="bottom">
@@ -579,6 +587,7 @@ function officeView(t){
   let h=`<div class="tabs">
    <button class="${oTab==='inv'?'on':''}" onclick="officeView('inv')">Invoices</button>
    <button class="${oTab==='ver'?'on':''}" onclick="officeView('ver')">To verify${pend.length?`<span class="cnt">${pend.length}</span>`:''}</button>
+   <button class="${oTab==='cont'?'on':''}" onclick="officeView('cont')">Containers</button>
    <button class="${oTab==='rep'?'on':''}" onclick="officeView('rep')">Driver report</button>
    <button class="${oTab==='price'?'on':''}" onclick="officeView('price')">Pricing</button>
    <button class="${oTab==='audit'?'on':''}" onclick="officeView('audit')">Audit log</button>
@@ -588,11 +597,13 @@ function officeView(t){
     const today=INV;const tot=today.reduce((a,i)=>a+i.total,0);
     h+=`<div class="kpis"><div class="kpi"><span class="mut">Invoices</span><b>${today.length}</b></div><div class="kpi"><span class="mut">Total invoiced</span><b>${money(tot)}</b></div>
       <div class="kpi"><span class="mut">Waiting verification</span><b style="color:var(--warn)">${money(sumPending())}</b></div><div class="kpi"><span class="mut">Unpaid / part paid</span><b style="color:var(--bad)">${INV.filter(i=>{const p=payStatus(i);return p.k==='unpaid'||p.short}).length}</b></div></div>
-    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input style="flex:2;min-width:220px" placeholder="Search name, invoice no or tracking no" value="${esc(oQ)}" oninput="oQ=this.value;renderList()">
+    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input style="flex:2;min-width:220px" placeholder="Search name, invoice no, tracking no, city or container" value="${esc(oQ)}" oninput="oQ=this.value;renderList()">
       <select style="flex:1;min-width:140px" onchange="oS=this.value;renderList()">${[['all','All series'],['INV','INV series'],['C2','C2 cash series']].map(([v,l])=>`<option value="${v}" ${oS===v?'selected':''}>${l}</option>`).join('')}</select>
       <select style="flex:1;min-width:160px" onchange="oF=this.value;renderList()">${[['all','All statuses'],['paid','Paid'],['pend','Pending Verification'],['conf','Confirmed'],['part','Part paid'],['unpaid','Unpaid']].map(([v,l])=>`<option value="${v}" ${oF===v?'selected':''}>${l}</option>`).join('')}</select>
       <button class="btn sec" style="flex:0 0 auto" onclick="exportCsv()">Export Excel (CSV)</button></div>
-    <div class="tablewrap" id="listWrap"></div>`;
+    <div class="card" style="padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b id="selCount">${SEL.size} selected</b><span class="mut">Add selected shipments to container:</span>
+      <select id="contPick" style="max-width:220px">${CONT.map(c=>`<option>${esc(c.name)}</option>`).join('')}<option value="__new">+ New container...</option></select>
+      <button class="btn sm" onclick="addToContainer()">Add to container</button><button class="btn sec sm" onclick="SEL.clear();renderList()">Clear selection</button></div><div class="tablewrap" id="listWrap"></div>`;
   }
   if(oTab==='ver'){
     h+=`<div class="card"><h3>Card and bank payments waiting for verification</h3><div class="mut" style="margin-bottom:8px">Check your bank or card terminal, then confirm. Every confirmation is logged with your name and the time.</div>
@@ -637,6 +648,14 @@ function officeView(t){
      <div class="row"><div><label>Phone</label><input id="p_ph" value="${esc(S.phone)}"></div><div><label>Email</label><input id="p_em" value="${esc(S.email)}"></div></div>
      <button class="btn ok" style="margin-top:12px" onclick="savePrice(true)">Save settings</button></div>`;
   }
+  if(oTab==='cont'){
+    h+=`<div class="card"><h3>Containers</h3><div class="mut" style="margin-bottom:8px">Group shipments by container, then download or send the delivery sheet to your agent at the destination. Prices are not shown on delivery sheets.</div>
+    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><input id="newCont" placeholder="New container name, e.g. GH-FEB-01"><input id="newContDest" placeholder="Destination (optional)"><button class="btn" style="flex:0 0 auto" onclick="newContainer()">Create container</button></div>
+    <div class="tablewrap"><table class="list"><tr><th>Container</th><th>Destination</th><th class="num">Shipments</th><th class="num">Parcels</th><th class="num">Weight</th><th></th></tr>
+    ${CONT.map(c=>{const L=INV.filter(i=>i.container===c.name);return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.dest||'')}</td><td class="num">${L.length}</td><td class="num">${L.reduce((a,i)=>a+parcelsOf(i),0)}</td><td class="num">${kg(L.reduce((a,i)=>a+calc(i).weight,0))}</td>
+      <td><button class="btn sm" onclick="showSheet('${esc(c.name)}')">Delivery sheet</button></td></tr>`}).join('')}</table></div>
+    <div class="mut" style="margin-top:8px">To add shipments: go to Invoices, tick them, choose the container and click "Add to container".</div></div>`;
+  }
   if(oTab==='audit'){
     h+=`<div class="card"><h3>Audit log</h3><div class="mut" style="margin-bottom:8px">Every change to an invoice or a payment, with who made it and when.</div><div class="audit">${AUDIT.map(a=>`<div><b>${nowStr(a.at)}</b> · ${esc(a.inv)} · ${esc(a.who)}: ${esc(a.what)}</div>`).join('')}</div></div>`;
   }
@@ -646,10 +665,33 @@ function officeView(t){
 function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>p.st==='Pending Verification').reduce((a,p)=>a+p.a,0)}
 function renderList(){
   const q=oQ.toLowerCase().trim();
-  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
-  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th>Invoice</th><th>Tracking</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
-  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No invoices match.</td></tr>'}</table>`;
+  const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name,i.receiver.city||'',i.container||''].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
+  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th><input type="checkbox" style="width:auto" onclick="toggleAll(this.checked)"></th><th>Invoice</th><th>Tracking</th><th class="hide-m">Container</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
+  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td onclick="event.stopPropagation()"><input type="checkbox" style="width:auto" ${SEL.has(i.no)?'checked':''} onchange="toggleSel('${i.no}',this.checked)"></td><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${i.container?'<span class="tag t-conf">'+esc(i.container)+'</span>':'-'}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="12" class="mut">No invoices match.</td></tr>'}</table>`;
 }
+function toggleSel(no,on){on?SEL.add(no):SEL.delete(no);const e=document.getElementById('selCount');if(e)e.textContent=SEL.size+' selected'}
+function toggleAll(on){document.querySelectorAll('#listWrap input[type=checkbox][onchange]').forEach(c=>{c.checked=on;c.onchange()})}
+function newContainer(){const n=document.getElementById('newCont').value.trim();if(!n){toast('Enter a container name');return}if(CONT.some(c=>c.name.toLowerCase()===n.toLowerCase())){toast('That container already exists');return}
+  CONT.push({name:n,dest:document.getElementById('newContDest').value.trim(),created:Date.now()});log('Container','Office (Admin)','Container '+n+' created');save();officeView('cont');toast('Container '+n+' created')}
+function addToContainer(){if(!SEL.size){toast('Tick one or more shipments first');return}let n=document.getElementById('contPick').value;
+  if(n==='__new'){n=(prompt('New container name:')||'').trim();if(!n)return;if(!CONT.some(c=>c.name===n))CONT.push({name:n,dest:'',created:Date.now()})}
+  SEL.forEach(no=>{const i=INV.find(x=>x.no===no);if(i){if(i.container!==n)log(no,'Office (Admin)',(i.container?'Moved from container '+i.container+' to ':'Added to container ')+n);i.container=n}});
+  const k=SEL.size;SEL.clear();save();officeView('inv');toast(k+' shipment(s) added to '+n)}
+function sheetRows(name){return INV.filter(i=>i.container===name).sort((a,b)=>(a.receiver.city||'').localeCompare(b.receiver.city||''))}
+function showSheet(name){const c=CONT.find(x=>x.name===name)||{name};const L=sheetRows(name);
+  document.getElementById('modalBody').innerHTML=`<div id="printArea"><div class="inv"><div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.phone)}</div></div>
+    <div class="meta"><h1>DELIVERY SHEET</h1><b>Container ${esc(c.name)}</b>${c.dest?'<br>'+esc(c.dest):''}<br>${L.length} shipments · ${L.reduce((a,i)=>a+parcelsOf(i),0)} parcels<br>${nowStr()}</div></div>
+    <table><thead><tr><th>#</th><th>Tracking / parcels</th><th>Receiver</th><th>Address</th><th>City / Village</th><th>Mobile 1</th><th>Mobile 2</th><th>Delivery notes</th><th>Signature</th></tr></thead><tbody>
+    ${L.map((i,k)=>`<tr><td>${k+1}</td><td><b>${esc(i.tracking)}</b><br>${parcelsOf(i)} parcel${parcelsOf(i)>1?'s':''} (${esc(parcelRange(i))})</td><td>${esc(i.receiver.name)}</td><td>${esc(i.receiver.addr)}</td><td>${esc(i.receiver.city||'')}</td><td>${esc(i.receiver.phone||'')}</td><td>${esc(i.receiver.phone2||'')}</td><td>${esc(i.receiver.notes||'')}</td><td style="min-width:90px"></td></tr>`).join('')||'<tr><td colspan="9">No shipments in this container yet.</td></tr>'}
+    </tbody></table></div></div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="window.print()">Download PDF / print</button><button class="btn sec" onclick="exportSheet('${esc(name)}')">Export Excel (CSV)</button><button class="btn sec" onclick="sendSheet('${esc(name)}')">Send to agent</button></div>
+    ${L.length?`<div class="card" style="margin-top:12px"><h3>Shipments in this container</h3>${L.map(i=>`<div class="job"><div><b>${esc(i.tracking)}</b> · ${esc(i.receiver.name)}<div class="mut">${i.no} · ${esc(i.sender.name)}</div></div><button class="btn bad sm" onclick="removeFromCont('${i.no}','${esc(name)}')">Remove</button></div>`).join('')}</div>`:''}`;
+  document.getElementById('modal').classList.add('on')}
+function removeFromCont(no,name){const i=INV.find(x=>x.no===no);delete i.container;log(no,'Office (Admin)','Removed from container '+name);save();showSheet(name);officeView()}
+function exportSheet(name){const rows=[['#','Tracking','Parcels','Parcel numbers','Receiver','Address','City/Village','Mobile 1','Mobile 2','Delivery notes','Sender']];
+  sheetRows(name).forEach((i,k)=>rows.push([k+1,i.tracking,parcelsOf(i),parcelRange(i),i.receiver.name,i.receiver.addr,i.receiver.city||'',i.receiver.phone||'',i.receiver.phone2||'',i.receiver.notes||'',i.sender.name]));
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-sheet-'+name+'.csv';a.click()}
+function sendSheet(name){const e=prompt('Send the delivery sheet (PDF + Excel) to which email address?','agent@example.com');if(!e)return;log('Container','Office (Admin)','Delivery sheet for '+name+' sent to '+e);save();toast('Delivery sheet sent to '+e+' (demo)')}
 function confirmPay(no,k,fromModal){const inv=INV.find(i=>i.no===no);const p=inv.payments[k];p.st='Confirmed';log(no,'Office (Admin)',`${PM[p.m]} payment ${money(p.a)} verified and marked Confirmed`);save();toast(`${PM[p.m]} payment confirmed on ${no}`);
   if(fromModal)showInvoice(no,true);officeView()}
 function resend(no){const inv=INV.find(i=>i.no===no);if(!inv.sender.email){const e=prompt('Customer email address:');if(!e)return;inv.sender.email=e;log(no,'Office (Admin)','Customer email added: '+e)}
@@ -674,7 +716,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci9_settings','ci9_invoices','ci9_audit','ci9_seq','ci9_seqc'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci9_settings','ci9_invoices','ci9_audit','ci9_seq','ci9_seqc','ci9_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
