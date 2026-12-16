@@ -171,21 +171,21 @@ const JOBS=[
   {id:'WD-10425',time:'14:15',note:'Returning customer.',sender:{name:'Samuel Boateng',addr:'3 King St, Luton',postcode:'LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
   {id:'WD-10427',time:'16:00',mode:'air',note:'Booked as AIR cargo.',sender:{name:'Fatima Bello',addr:'5 Station Rd, Ilford',postcode:'IG1 4DR',phone:'07700 900555',email:'fatima@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
 ];
-const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',airRate:11,airMinKg:20,airFee:false,flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
+const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',airRate:11,airMinKg:20,airFee:true,flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
   minRate:1.50,
   catRates:{sack:[{from:0,perKg:1.50}],box:[{from:0,perKg:2}],suit:[{from:0,perKg:2}],elec:[{from:0,perKg:3}],furn:[{from:0,perKg:3}],other:[{from:0,perKg:3}]},
   offers:[{name:'Samuel Boateng',phone:'07700 900321',cat:'sack',over:50,perKg:1.25}],serviceFee:4,feeOnFixed:true,
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci15_settings',DEF_SETTINGS);
-let INV=load('ci15_invoices',null);
-let AUDIT=load('ci15_audit',[]);
-let seq=load('ci15_seq',1004);
-let seqC=load('ci15_seqc',1002);
-let CONT=load('ci15_cont',null);let SEL=new Set();
+let S=load('ci16_settings',DEF_SETTINGS);
+let INV=load('ci16_invoices',null);
+let AUDIT=load('ci16_audit',[]);
+let seq=load('ci16_seq',1004);
+let seqC=load('ci16_seqc',1002);
+let CONT=load('ci16_cont',null);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci15_settings',JSON.stringify(S));localStorage.setItem('ci15_invoices',JSON.stringify(INV));localStorage.setItem('ci15_audit',JSON.stringify(AUDIT));localStorage.setItem('ci15_seq',JSON.stringify(seq));localStorage.setItem('ci15_seqc',JSON.stringify(seqC));localStorage.setItem('ci15_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci16_settings',JSON.stringify(S));localStorage.setItem('ci16_invoices',JSON.stringify(INV));localStorage.setItem('ci16_audit',JSON.stringify(AUDIT));localStorage.setItem('ci16_seq',JSON.stringify(seq));localStorage.setItem('ci16_seqc',JSON.stringify(seqC));localStorage.setItem('ci16_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -398,7 +398,7 @@ function renderStep(){
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td>${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td>${money(c.custT)}</td></tr>`:''}
-      ${c.fee?`<tr><td>Service fee (${c.feeN} item${c.feeN===1?'':'s'} × ${money(S.serviceFee)})</td><td>${money(c.fee)}</td></tr>`:''}
+      ${c.fee?`<tr><td>Service / handling (${c.feeN} item${c.feeN===1?'':'s'} × ${money(S.serviceFee)})</td><td>${money(c.fee)}</td></tr>`:''}
       ${D.charges.map(ch=>`<tr><td>${esc(ch.name)}</td><td>${money(ch.amt)}</td></tr>`).join('')}
       ${c.discount?`<tr><td>Discount</td><td>-${money(c.discount)}</td></tr>`:''}
       <tr class="tot"><td>Invoice total</td><td>${money(c.total)}</td></tr></table>
@@ -464,7 +464,7 @@ function setShipMode(m){readStep0();if(m===D.mode)return;if(D.items.length&&!con
 function summaryHtml(c){if(c.air)return airSummary(c);return `<h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed&&!k.custom&&!k.air).map(k=>`<tr><td>${k.name}${k.k==='furn'&&c.agrN?' by weight':''} (${D.items.filter(i=>i.cat===k.k&&!i.agreed).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Chargeable weight</td><td id="liveW">${kg(c.weight)}</td></tr>
       <tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})<br><span class="mut">${kg(c.agrW)} for reference only</span></td><td>${money(c.agrT)}</td></tr>`:''}
-      <tr><td>Custom items (${c.custN})<br><span class="mut">${kg(c.custW)} for reference only</span></td><td>${money(c.custT)}</td></tr><tr><td>Items for service fee</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table>`}
+      <tr><td>Custom items (${c.custN})<br><span class="mut">${kg(c.custW)} for reference only</span></td><td>${money(c.custT)}</td></tr><tr><td>Items for service / handling</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table>`}
 function catSum(c){return curCat==='fixed'?money(c.byCat.fixed||0):curCat==='cust'?money(c.custT)+' · '+kg(c.custW)+' (ref.)':curCat==='furn'&&c.agrN?kg(c.byCat.furn||0)+' + '+money(c.agrT)+' agreed':kg(c.byCat[curCat]||0)}
 function furnRow(it){const a=!!it.agreed;return `<div class="item cx" style="margin-bottom:2px"><div><label>Description</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="e.g. Sofa, mattress" oninput="liveItem(this)"></div>
    <div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div>
@@ -605,7 +605,7 @@ function invoiceDoc(inv,office){
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td class="r">${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td class="r">${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td class="r">${money(c.custT)}</td></tr>`:''}
-      ${c.fee?`<tr><td>Service fee: ${c.feeN} item${c.feeN===1?'':'s'} × ${money(S.serviceFee)}</td><td class="r">${money(c.fee)}</td></tr>`:''}
+      ${c.fee?`<tr><td>Service / handling: ${c.feeN} item${c.feeN===1?'':'s'} × ${money(S.serviceFee)}</td><td class="r">${money(c.fee)}</td></tr>`:''}
       ${inv.charges.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${money(x.amt)}</td></tr>`).join('')}
       ${c.discount?`<tr><td>Discount${inv.discReason?' ('+esc(inv.discReason)+')':''}</td><td class="r">-${money(c.discount)}</td></tr>`:''}
       <tr><td><b style="font-size:15px">TOTAL</b></td><td class="r"><b style="font-size:15px">${money(c.total)}</b></td></tr></table>
@@ -699,10 +699,10 @@ function officeView(t){
        <td><button class="x" onclick="savePrice();S.offers.splice(${i},1);officeView('price')">×</button></td></tr>`).join('')}</table></div>
      <button class="btn sec sm" style="margin-top:6px" onclick="savePrice();S.offers.push({name:'',phone:'',cat:'sack',over:50,perKg:baseRate()});officeView('price')">+ Add customer offer</button>
      <h3 style="margin-top:14px">Air cargo</h3><div class="row" style="flex-wrap:wrap;align-items:end"><div><label>Air rate per kg</label><input id="p_air" type="number" step="0.5" value="${S.airRate}"></div><div><label>Air minimum (kg)</label><input id="p_airmin" type="number" step="1" value="${S.airMinKg}"></div>
-     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);padding-bottom:12px"><input id="p_airfee" type="checkbox" style="width:auto" ${S.airFee?'checked':''}> Charge the service fee on air items too</label></div>
+     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);padding-bottom:12px"><input id="p_airfee" type="checkbox" style="width:auto" ${S.airFee?'checked':''}> Charge service / handling on air items too</label></div>
      <div class="mut">Air minimum charge = ${S.airMinKg} kg × the air rate used on the invoice (${money(S.airMinKg*S.airRate)} at the standard rate). Drivers can enter a custom air rate; it's recorded in the edit history.</div>
-     <h3 style="margin-top:14px">Service fee</h3>
-     <div class="row" style="flex-wrap:wrap;align-items:center"><div><label>Service fee per item</label><input id="p_fee" type="number" step="0.5" value="${S.serviceFee}"></div>
+     <h3 style="margin-top:14px">Service / handling charge</h3>
+     <div class="row" style="flex-wrap:wrap;align-items:center"><div><label>Service / handling per item</label><input id="p_fee" type="number" step="0.5" value="${S.serviceFee}"></div>
      <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:22px"><input id="p_feefix" type="checkbox" style="width:auto" ${S.feeOnFixed?'checked':''}> Also charge it on fixed-price, custom and agreed-price items</label></div>
      <h3 style="margin-top:14px">Fixed-price items</h3>
      ${S.fixed.map((x,i)=>`<div class="row" style="margin-bottom:6px"><input data-fx="${i}" data-f="name" value="${esc(x.name)}"><input data-fx="${i}" data-f="price" type="number" step="0.5" value="${x.price}" style="max-width:130px"></div>`).join('')}
@@ -800,7 +800,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci15_settings','ci15_invoices','ci15_audit','ci15_seq','ci15_seqc','ci15_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci16_settings','ci16_invoices','ci16_audit','ci16_seq','ci16_seqc','ci16_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
