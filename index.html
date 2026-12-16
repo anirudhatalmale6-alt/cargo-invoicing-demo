@@ -160,30 +160,32 @@ const CATS=[
   {k:'furn',name:'Furniture',simple:false},
   {k:'other',name:'Other items',simple:false},
   {k:'fixed',name:'Fixed price',fixed:true},
-  {k:'cust',name:'Custom',custom:true}
+  {k:'cust',name:'Custom',custom:true},
+  {k:'air',name:'Air cargo items',air:true}
 ];
 const DRIVERS=['Driver Sam','Driver Ali','Driver Kofi'];
 const ME='Driver Sam';
 const JOBS=[
   {id:'WD-10421',time:'10:30',note:'Sofa agreed £60 and mattress £35 on the phone. About 3 sacks.',sender:{name:'Grace Mensah',addr:'14 Elm Road, London',postcode:'E7 9QA',phone:'07700 900123',email:'grace@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
   {id:'WD-10422',time:'12:00',note:'',sender:{name:'Daniel Okafor',addr:'7 Park Lane, Croydon',postcode:'CR0 2AB',phone:'07700 900456',email:'daniel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
-  {id:'WD-10425',time:'14:15',note:'Returning customer.',sender:{name:'Samuel Boateng',addr:'3 King St, Luton',postcode:'LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
+  {id:'WD-10425',time:'14:15',note:'Returning customer.',sender:{name:'Samuel Boateng',addr:'3 King St, Luton',postcode:'LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
+  {id:'WD-10427',time:'16:00',mode:'air',note:'Booked as AIR cargo.',sender:{name:'Fatima Bello',addr:'5 Station Rd, Ilford',postcode:'IG1 4DR',phone:'07700 900555',email:'fatima@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
 ];
-const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
+const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',airRate:11,airMinKg:20,airFee:false,flags:['Held in UK','Held in PK'],minKg:25,minKgMulti:20,discountLimit:20,
   minRate:1.50,
   catRates:{sack:[{from:0,perKg:1.50}],box:[{from:0,perKg:2}],suit:[{from:0,perKg:2}],elec:[{from:0,perKg:3}],furn:[{from:0,perKg:3}],other:[{from:0,perKg:3}]},
   offers:[{name:'Samuel Boateng',phone:'07700 900321',cat:'sack',over:50,perKg:1.25}],serviceFee:4,feeOnFixed:true,
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci14_settings',DEF_SETTINGS);
-let INV=load('ci14_invoices',null);
-let AUDIT=load('ci14_audit',[]);
-let seq=load('ci14_seq',1004);
-let seqC=load('ci14_seqc',1002);
-let CONT=load('ci14_cont',null);let SEL=new Set();
+let S=load('ci15_settings',DEF_SETTINGS);
+let INV=load('ci15_invoices',null);
+let AUDIT=load('ci15_audit',[]);
+let seq=load('ci15_seq',1004);
+let seqC=load('ci15_seqc',1002);
+let CONT=load('ci15_cont',null);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci14_settings',JSON.stringify(S));localStorage.setItem('ci14_invoices',JSON.stringify(INV));localStorage.setItem('ci14_audit',JSON.stringify(AUDIT));localStorage.setItem('ci14_seq',JSON.stringify(seq));localStorage.setItem('ci14_seqc',JSON.stringify(seqC));localStorage.setItem('ci14_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci15_settings',JSON.stringify(S));localStorage.setItem('ci15_invoices',JSON.stringify(INV));localStorage.setItem('ci15_audit',JSON.stringify(AUDIT));localStorage.setItem('ci15_seq',JSON.stringify(seq));localStorage.setItem('ci15_seqc',JSON.stringify(seqC));localStorage.setItem('ci15_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -237,6 +239,7 @@ function bandFor(k,w){const t=[...(S.catRates[k]||[{from:0,perKg:0}])].sort((a,b
 function offersFor(ph){const n=String(ph||'').replace(/[^0-9]/g,'');if(!n)return [];return S.offers.filter(o=>String(o.phone||'').replace(/[^0-9]/g,'')===n)}
 function catName(k){return k==='all'?'All items':(CATS.find(c=>c.k===k)||{name:k}).name}
 function calc(inv){
+  if(inv.mode==='air')return calcAir(inv);
   let w=0,fixedT=0,fixedN=0,itemsN=0,custT=0,custN=0,refW=0,custW=0,agrT=0,agrN=0,agrW=0;const byCat={};
   inv.items.forEach(it=>{const q=+it.qty||1;
     if(it.cat==='fixed'){fixedT+=q*(+it.p||0);fixedN+=q;byCat.fixed=(byCat.fixed||0)+q*(+it.p||0);return}
@@ -246,7 +249,7 @@ function calc(inv){
   const feeN=itemsN+(S.feeOnFixed?fixedN+custN+agrN:0);const fee=feeN*(+S.serviceFee||0);
   const offs=offersFor(inv.sender&&inv.sender.phone);
   const lines=[];
-  CATS.forEach(cc=>{const k=cc.k;if(k==='fixed'||k==='cust'||!byCat[k])return;
+  CATS.forEach(cc=>{const k=cc.k;if(k==='fixed'||k==='cust'||k==='air'||!byCat[k])return;
     const o=offs.find(o=>(o.cat==='all'?w:(o.cat===k?byCat[k]:-1))>+o.over);
     const b=bandFor(k,byCat[k]);
     lines.push(o?{label:`${catName(k)}: customer price (over ${o.over} kg)`,rate:+o.perKg,kg:byCat[k],offer:true}:{label:`${catName(k)}${b.from>0?' (over '+b.from+' kg)':''}`,rate:+b.perKg,kg:byCat[k]})});
@@ -259,10 +262,17 @@ function calc(inv){
   const ch=inv.charges.reduce((a,c)=>a+(+c.amt||0),0);
   const disc=+inv.discount||0;
   const total=Math.max(0,freight+fixedT+custT+agrT+fee+ch-disc);
-  return {weight:w,byCat,rate,freight,minApplied,lines,minAdj,minKg,minCharge,fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
+  return {weight:w,byCat,rate,freight,minApplied,lines,minAdj,minKg,minCharge,minRate:baseRate(),fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
 }
 const OK_ST=['Received','Confirmed'];
 function isWaiting(p){return !OK_ST.includes(p.st)}
+function airRateOf(inv){return +inv.airRate>0?+inv.airRate:+S.airRate}
+function calcAir(inv){let w=0,n=0;inv.items.forEach(it=>{if(it.cat!=='air')return;const q=+it.qty||1;w+=q*(+it.w||0);n+=q});
+  const rate=airRateOf(inv);const custom=+inv.airRate>0&&+inv.airRate!==+S.airRate;
+  const lines=w>0?[{label:'Air cargo'+(custom?' (custom rate)':''),kg:w,rate,amt:w*rate}]:[];
+  let freight=w*rate;const minKg=+S.airMinKg;const minCharge=minKg*rate;let minAdj=0;if(w>0&&freight<minCharge)minAdj=minCharge-freight;freight+=minAdj;
+  const feeN=S.airFee?n:0;const fee=feeN*(+S.serviceFee||0);const ch=inv.charges.reduce((a,c)=>a+(+c.amt||0),0);const disc=+inv.discount||0;
+  return {air:true,weight:w,byCat:{air:w},rate,freight,minApplied:minAdj>0,lines,minAdj,minKg,minCharge,minRate:rate,fixedT:0,fixedN:0,custT:0,custN:0,refW:0,custW:0,agrT:0,agrN:0,agrW:0,feeN,fee,charges:ch,discount:disc,total:Math.max(0,freight+fee+ch-disc)}}
 function payStatus(inv){
   const total=inv.total||calc(inv).total;
   const ps=inv.payments.filter(p=>+p.a>0);
@@ -307,7 +317,7 @@ function driverHome(){
   <div class="card" style="margin-top:12px">
     <h3>Today's jobs from Wodely</h3>
     <div class="mut" style="margin-bottom:6px">Collections booked in Wodely. Tap Invoice and the collection details are filled in. You add the receiver at the address.</div>
-    ${JOBS.map(j=>{const n=INV.filter(i=>i.wodelyJob===j.id).length;return `<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b><div class="mut">${esc(j.sender.addr)}${j.note?`<br><span style="color:#8a5200">Note: ${esc(j.note)}</span>`:''}<br>Job ${j.id}${n?` · <b style="color:var(--ok)">${n} invoice${n>1?'s':''}</b>`:''}</div></div>
+    ${JOBS.map(j=>{const n=INV.filter(i=>i.wodelyJob===j.id).length;return `<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b> ${j.mode==='air'?'<span class="tag" style="background:#f3e8fd;color:#6a1b9a">AIR</span>':''}<div class="mut">${esc(j.sender.addr)}${j.note?`<br><span style="color:#8a5200">Note: ${esc(j.note)}</span>`:''}<br>Job ${j.id}${n?` · <b style="color:var(--ok)">${n} invoice${n>1?'s':''}</b>`:''}</div></div>
       ${n?`<button class="btn sec sm" onclick="startInvoice('${j.id}')">+ Another receiver</button>`:`<button class="btn sm" onclick="startInvoice('${j.id}')">Invoice</button>`}</div>`}).join('')}
   </div>
   <div class="card">
@@ -320,9 +330,9 @@ function startInvoice(jobId){
   const j=JOBS.find(x=>x.id===jobId);
   const prev=jobId?[...INV].reverse().find(i=>i.wodelyJob===jobId):null;
   D={no:'',tracking:'',trackAuto:true,wodelyJob:jobId||'',driver:ME,sender:prev?{...prev.sender}:j?{...j.sender}:blankParty(),receiver:blankParty(),
-     dest:'Standard (all destinations)',extraFor:prev?custRef(prev):'',multi:!!prev,items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
+     dest:'Standard (all destinations)',extraFor:prev?custRef(prev):'',multi:!!prev,mode:(prev&&prev.mode)||(j&&j.mode)||'sea',airRate:'',items:[],charges:[],discount:0,payments:[{m:'cash',a:''}],split:false,signature:null,signedAt:null,photos:0,discReason:''};
   D.tracking=genTracking();
-  step=0;curCat='box';renderStep();
+  step=0;curCat=D.mode==='air'?'air':'box';renderStep();
 }
 function guessDest(a){a=(a||'').toLowerCase();const r=S.rates.find(r=>r.dest!=='Standard (all destinations)'&&a.includes(r.dest.toLowerCase()));return r?r.dest:'Standard (all destinations)'}
 function genTracking(){let t;do{t='TRK-'+(60000+Math.floor(Math.random()*40000))}while(INV.some(i=>i.tracking===t));return t}
@@ -336,6 +346,7 @@ function renderStep(){
     const prevR=prevReceivers(D.sender.phone);
     h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from the previous invoice (${D.extraFor}). Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
       D.wodelyJob?`<div class="hint">Collection details filled in from Wodely job ${D.wodelyJob}. Add the receiver's details here at the address.</div>`:`<div class="hint">Returning customer? Type their phone number and tap Find. Try <b>07700 900321</b>.</div>`}
+    <div class="card"><h3>Shipment type</h3><div class="pm" style="grid-template-columns:1fr 1fr;margin-bottom:0"><button class="${D.mode!=='air'?'on':''}" onclick="setShipMode('sea')">Sea cargo</button><button class="${D.mode==='air'?'on':''}" onclick="setShipMode('air')">Air cargo</button></div></div>
     <div class="card"><h3>Sender</h3>
       <label>Mobile 1</label><div class="row"><input id="s_phone" value="${esc(D.sender.phone)}" inputmode="tel" placeholder="Contact number"><button class="btn sec" style="flex:0 0 auto" onclick="lookup()">Find</button></div>
       <label>Mobile 2</label><input id="s_phone2" value="${esc(D.sender.phone2||'')}" inputmode="tel" placeholder="Second number (optional)">
@@ -355,9 +366,19 @@ function renderStep(){
       <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:12px"><input id="multi" type="checkbox" style="width:auto" ${D.multi?'checked':''}> Customer is sending to more than one address (minimum ${S.minKgMulti} kg per invoice instead of ${S.minKg} kg)</label>
     </div>`;
   }
-  if(step===1){
+  if(step===1&&D.mode==='air'){
+    const list=D.items.map((it,i)=>({...it,i})).filter(it=>it.cat==='air');
+    h+=`<div class="hint">AIR CARGO: enter each item with its weight. Charged per kg at the air rate.</div>
+    <div class="card"><h3>Air cargo items <span class="mut" style="font-weight:400">· <span id="liveCat">${kg(c.weight)}</span></span></h3>
+    ${list.length?'':'<div class="mut" style="margin-bottom:8px">No items added yet.</div>'}
+    ${list.map((it,n)=>`<div class="item" style="grid-template-columns:34px 1fr 100px 40px"><div class="idx">#${n+1}</div><div><label>Item (optional)</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="e.g. Box, suitcase" oninput="liveItem(this)"></div><div><label>Weight (kg)</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div><button class="x" onclick="delItem(${it.i})">×</button></div>`).join('')}
+    <button class="btn sec" style="width:100%;margin-top:6px" onclick="addItem()">+ Add item</button></div>
+    <div class="card"><h3>Price per kg</h3><div class="row" style="align-items:center"><input id="airRate" type="number" step="0.5" min="0" inputmode="decimal" value="${D.airRate||S.airRate}" oninput="D.airRate=this.value;refreshLive()" style="max-width:140px"><div class="mut">Standard air rate ${money(S.airRate)}/kg. Change it only if a different price was agreed.</div></div></div>
+    <div class="card" id="sumCard">${airSummary(c)}</div>`;
+  }
+  if(step===1&&D.mode!=='air'){
     const cat=CATS.find(x=>x.k===curCat);const list=D.items.map((it,i)=>({...it,i})).filter(it=>it.cat===curCat);
-    h+=`<div class="cats">${CATS.map(k=>{const n=D.items.filter(i=>i.cat===k.k).length;return `<button class="${k.k===curCat?'on':''}" onclick="saveItems();curCat='${k.k}';renderStep()">${k.name}<span class="n">${n}</span></button>`}).join('')}</div>
+    h+=`<div class="cats">${CATS.filter(k=>!k.air).map(k=>{const n=D.items.filter(i=>i.cat===k.k).length;return `<button class="${k.k===curCat?'on':''}" onclick="saveItems();curCat='${k.k}';renderStep()">${k.name}<span class="n">${n}</span></button>`}).join('')}</div>
     <div class="card"><h3>${cat.name} <span class="mut" style="font-weight:400">· <span id="liveCat">${catSum(c)}</span></span></h3>
     ${cat.fixed?'<div class="mut" style="margin-bottom:8px">Items charged at a set price instead of by weight. Prices are set by the office.</div>':''}${cat.custom?'<div class="mut" style="margin-bottom:8px">Anything else. The driver enters the price, and it goes into the total. The weight is for reference only and is not charged.</div>':''}
     ${list.length?'':`<div class="mut" style="margin-bottom:8px">No ${cat.name.toLowerCase()} added yet.</div>`}
@@ -373,7 +394,7 @@ function renderStep(){
     h+=`<div class="card"><h3>Price (calculated automatically)</h3><table class="sumtable">
       <tr><td>Chargeable weight</td><td>${kg(c.weight)}</td></tr>
       ${c.lines.map(l=>`<tr><td>${esc(l.label)}<br><span class="mut">${kg(l.kg)} × ${money(l.rate)}/kg</span></td><td>${money(l.amt)}</td></tr>`).join('')}
-      ${c.minAdj?`<tr><td>Minimum charge adjustment<br><span class="mut">Minimum charge ${money(c.minCharge)} = ${c.minKg} kg × sack rate ${money(baseRate())}${D.multi?' (more than one address)':''}</span></td><td>${money(c.minAdj)}</td></tr>`:''}
+      ${c.minAdj?`<tr><td>Minimum charge adjustment<br><span class="mut">Minimum charge ${money(c.minCharge)} = ${c.minKg} kg × ${c.air?'air':'sack'} rate ${money(c.minRate)}${D.multi&&!c.air?' (more than one address)':''}</span></td><td>${money(c.minAdj)}</td></tr>`:''}
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td>${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td>${money(c.custT)}</td></tr>`:''}
@@ -436,7 +457,11 @@ function renderStep(){
   if(step===3)payInfo();
   window.scrollTo(0,0);
 }
-function summaryHtml(c){return `<h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>`<tr><td>${k.name}${k.k==='furn'&&c.agrN?' by weight':''} (${D.items.filter(i=>i.cat===k.k&&!i.agreed).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Chargeable weight</td><td id="liveW">${kg(c.weight)}</td></tr>
+function airSummary(c){return `<h3>Summary</h3><table class="sumtable"><tr><td>Items</td><td>${D.items.filter(i=>i.cat==='air').length}</td></tr><tr class="tot"><td>Total weight</td><td id="liveW">${kg(c.weight)}</td></tr>
+  <tr><td>Rate</td><td>${money(c.rate)}/kg${+D.airRate>0&&+D.airRate!==+S.airRate?' (custom)':''}</td></tr><tr><td>Minimum</td><td>${c.minKg} kg = ${money(c.minCharge)}</td></tr></table>`}
+function refreshLive(){const c=calc(D);const sc=document.getElementById('sumCard');if(sc)sc.innerHTML=summaryHtml(c);const t=document.getElementById('liveT');if(t)t.textContent=money(c.total);const tp=document.querySelector('.totalpill');if(tp)tp.firstChild.textContent=kg(c.weight)}
+function setShipMode(m){readStep0();if(m===D.mode)return;if(D.items.length&&!confirm('Switching between sea and air clears the items already entered. Continue?'))return;D.mode=m;D.items=[];curCat=m==='air'?'air':'box';renderStep()}
+function summaryHtml(c){if(c.air)return airSummary(c);return `<h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed&&!k.custom&&!k.air).map(k=>`<tr><td>${k.name}${k.k==='furn'&&c.agrN?' by weight':''} (${D.items.filter(i=>i.cat===k.k&&!i.agreed).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Chargeable weight</td><td id="liveW">${kg(c.weight)}</td></tr>
       <tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})<br><span class="mut">${kg(c.agrW)} for reference only</span></td><td>${money(c.agrT)}</td></tr>`:''}
       <tr><td>Custom items (${c.custN})<br><span class="mut">${kg(c.custW)} for reference only</span></td><td>${money(c.custT)}</td></tr><tr><td>Items for service fee</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table>`}
@@ -476,7 +501,7 @@ function readStep0(){
   D.receiver={name:g('r_name'),addr:g('r_addr'),city:g('r_city'),phone:g('r_phone'),phone2:g('r_phone2'),email:g('r_email'),notes:g('r_notes')};
   D.multi=document.getElementById('multi').checked;
 }
-function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.custom?{cat:'cust',desc:'',qty:1,w:'',p:''}:curCat==='furn'?{cat:'furn',desc:'',qty:1,w:'',p:'',agreed:false}:cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
+function addItem(){saveItems();if(D.mode==='air'){D.items.push({cat:'air',desc:'',qty:1,w:''});renderStep();const ins=document.querySelectorAll('[data-f="w"]');if(ins.length)ins[ins.length-1].focus();return}const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.custom?{cat:'cust',desc:'',qty:1,w:'',p:''}:curCat==='furn'?{cat:'furn',desc:'',qty:1,w:'',p:'',agreed:false}:cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
   const ins=document.querySelectorAll('[data-f="'+(cat.simple?'w':'desc')+'"]');if(ins.length)ins[ins.length-1].focus()}
 function delItem(i){saveItems();D.items.splice(i,1);renderStep()}
 function saveItems(){document.querySelectorAll('[data-i]').forEach(inp=>{const it=D.items[+inp.dataset.i];if(it)it[inp.dataset.f]=inp.value})}
@@ -508,7 +533,8 @@ function clearSig(){const cv=document.getElementById('sig');sigCtx.clearRect(0,0
 function validate(){
   if(step===0){readStep0();if(!D.sender.name||!D.sender.phone)return 'Enter at least the sender name and phone';if(!D.receiver.name||!D.receiver.addr)return 'Enter the receiver name and delivery address';
     if(D.sender.email&&!/^\S+@\S+\.\S+$/.test(D.sender.email))return 'Sender email looks wrong'}
-  if(step===1){saveItems();D.items=D.items.filter(i=>i.cat==='fixed'||+i.w>0||i.desc||+i.p>0);if(!D.items.length)return 'Add at least one item';
+  if(step===1&&D.mode==='air'){saveItems();D.items=D.items.filter(i=>+i.w>0||i.desc);if(!D.items.length)return 'Add at least one item with its weight';if(D.items.some(i=>!(+i.w>0)))return 'Every item needs a weight';if(!(airRateOf(D)>0))return 'Enter the price per kg'}
+  else if(step===1){saveItems();D.items=D.items.filter(i=>i.cat==='fixed'||+i.w>0||i.desc||+i.p>0);if(!D.items.length)return 'Add at least one item';
     if(D.items.some(i=>i.cat!=='fixed'&&i.cat!=='cust'&&!i.agreed&&!(+i.w>0)))return 'Every item needs a weight';if(D.items.some(i=>i.agreed&&(!(+i.p>0)||!i.desc)))return 'Agreed-price items need a description and the agreed price';if(D.items.some(i=>i.cat==='cust'&&(!(+i.p>0)||!i.desc)))return 'Custom items need a description and a price';if(D.items.some(i=>i.cat==='fixed'&&(!(+i.p>0)||!i.desc)))return 'Fixed-price items need a description and a price'}
   if(step===2){D.tracking=document.getElementById('trk').value.trim();if(!D.tracking)return 'Enter or generate a tracking number';
     if(INV.some(i=>i.tracking.toLowerCase()===D.tracking.toLowerCase()))return 'Tracking number '+D.tracking+' is already used on another invoice'}
@@ -521,7 +547,7 @@ function next(){const e=validate();if(e){toast(e);return}step++;renderStep()}
 function back(){if(step===0)return;if(step===1)saveItems();if(step===2){const t=document.getElementById('trk');if(t)D.tracking=t.value.trim()}step--;renderStep()}
 function finalise(preview){
   const c=calc(D);
-  return {no:nextNo(),tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
+  return {no:nextNo(),mode:D.mode||'sea',airRate:D.mode==='air'&&+D.airRate>0&&+D.airRate!==+S.airRate?+D.airRate:'',tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
     items:D.items.map(i=>({...i,qty:+i.qty||1,w:i.cat==='fixed'?0:(+i.w||0),p:+i.p||0})),charges:D.charges.map(x=>({...x})),discount:c.discount,discReason:D.discReason,
     payments:D.payments.filter(p=>+p.a>0).map(p=>({m:p.m,a:+p.a,st:initialSt(p.m),note:(p.note||'').trim()})),signature:D.signature,photos:D.photos,total:c.total,emailStatus:preview?'':'Sent'};
 }
@@ -533,6 +559,7 @@ function submitInv(){
   log(inv.no,ME,'Invoice created and signed by '+(inv.signName||'customer'));
   inv.payments.forEach(p=>log(inv.no,ME,`${PM[p.m]} payment ${money(p.a)} recorded (${p.st})`));
   if(inv.discount)log(inv.no,ME,`Discount ${money(inv.discount)}: ${inv.discReason}`);
+  if(inv.mode==='air'&&inv.airRate)log(inv.no,ME,`Custom air rate used: ${money(inv.airRate)}/kg (standard ${money(S.airRate)})`);
   inv.charges.filter(c=>c.custom).forEach(c=>log(inv.no,ME,`Custom charge added by driver: ${c.name} ${money(c.amt)}`));
   if(inv.sender.email)log(inv.no,'System','Invoice PDF emailed to '+inv.sender.email);else{inv.emailStatus='No email';}
   if(inv.wodelyJob)log(inv.no,'System',`Tracking ${inv.tracking} and invoice link added to Wodely job ${inv.wodelyJob}`);
@@ -566,7 +593,7 @@ function invoiceDoc(inv,office){
       `<tr><td>${k.simple?k.unit+' '+(n+1):esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${kg(it.w)}</td><td></td><td class="r">${kg((it.qty||1)*it.w)}</td></tr>`})});
   return `<div class="inv">
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
-   <div class="meta"><h1>INVOICE</h1>${isC2(inv)&&!office?'':`<b>${inv.no}</b>${isC2(inv)?' <span class="tag t-part">cash series, office only</span>':''}<br>`}Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
+   <div class="meta"><h1>INVOICE</h1><div style="margin:2px 0 4px"><span class="tag" style="background:${inv.mode==='air'?'#6a1b9a':'#0f3d5e'};color:#fff">${inv.mode==='air'?'AIR CARGO':'SEA CARGO'}</span></div>${isC2(inv)&&!office?'':`<b>${inv.no}</b>${isC2(inv)?' <span class="tag t-part">cash series, office only</span>':''}<br>`}Date: ${nowStr(inv.createdAt)}<br>Tracking: <b>${esc(inv.tracking)}</b>${inv.wodelyJob?'<br>Job: '+inv.wodelyJob:''}</div></div>
    <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}${inv.sender.postcode?'<br>'+esc(inv.sender.postcode):''}<br>${esc(inv.sender.phone)}${inv.sender.phone2?' / '+esc(inv.sender.phone2):''}<br>${esc(inv.sender.email)}</div>
    <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}${inv.receiver.city?'<br>'+esc(inv.receiver.city):''}<br>${esc(inv.receiver.phone)}${inv.receiver.phone2?' / '+esc(inv.receiver.phone2):''}${inv.receiver.email?'<br>'+esc(inv.receiver.email):''}${inv.receiver.notes?'<br><i>Note: '+esc(inv.receiver.notes)+'</i>':''}<br><span style="color:#667">Parcels: ${parcelsOf(inv)} (${esc(parcelRange(inv))})</span></div></div>
    <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
@@ -574,7 +601,7 @@ function invoiceDoc(inv,office){
    <div class="bottom">
     <div><table>
       ${c.lines.map(l=>`<tr><td>${esc(l.label)}: ${kg(l.kg)} × ${money(l.rate)}/kg</td><td class="r">${money(l.amt)}</td></tr>`).join('')}
-      ${c.minAdj?`<tr><td>Minimum charge adjustment (minimum ${money(c.minCharge)} = ${c.minKg} kg × sack rate${inv.multi?', sent to more than one address':''})</td><td class="r">${money(c.minAdj)}</td></tr>`:''}
+      ${c.minAdj?`<tr><td>Minimum charge adjustment (minimum ${money(c.minCharge)} = ${c.minKg} kg × ${c.air?'air':'sack'} rate${inv.multi&&!c.air?', sent to more than one address':''})</td><td class="r">${money(c.minAdj)}</td></tr>`:''}
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td class="r">${money(c.fixedT)}</td></tr>`:''}
       ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td class="r">${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td class="r">${money(c.custT)}</td></tr>`:''}
@@ -658,7 +685,7 @@ function officeView(t){
      <div class="row" style="flex-wrap:wrap"><div><label>Currency symbol</label><input id="p_cur" value="${esc(S.currency)}"></div><div><label>Minimum charge = this many kg × sack rate</label><input id="p_min" type="number" step="1" value="${S.minKg}"></div><div><label>Same, when sending to 2+ addresses (kg)</label><input id="p_minm" type="number" step="1" value="${S.minKgMulti}"></div><div><label>Max driver discount</label><input id="p_dl" type="number" step="0.5" value="${S.discountLimit}"></div></div>
      <h3 style="margin-top:14px">Price per kg by item type</h3><div class="mut">Each item type has its own rate. Add a weight band to give a different rate when that type goes over a certain weight (the new rate then applies to all kg of that type).</div>
      <div class="tablewrap" style="margin-top:6px"><table class="list"><tr><th>Item type</th><th>From (kg of this type)</th><th>Price per kg</th><th></th></tr>
-     ${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>(S.catRates[k.k]||[]).map((b,i)=>`<tr><td>${i===0?'<b>'+k.name+(k.k==='furn'?' (flat pack)':'')+(k.k==='other'?' (toys, pushchairs...)':'')+'</b>':''}</td>
+     ${CATS.filter(k=>!k.fixed&&!k.custom&&!k.air).map(k=>(S.catRates[k.k]||[]).map((b,i)=>`<tr><td>${i===0?'<b>'+k.name+(k.k==='furn'?' (flat pack)':'')+(k.k==='other'?' (toys, pushchairs...)':'')+'</b>':''}</td>
        <td><input data-cb="${k.k}|${i}" data-f="from" type="number" step="1" value="${b.from}" ${i===0?'disabled':''} style="width:110px"></td>
        <td><input data-cb="${k.k}|${i}" data-f="perKg" type="number" step="0.05" value="${b.perKg}" style="width:110px"></td>
        <td>${i===0?`<button class="btn sec sm" onclick="savePrice();S.catRates['${k.k}'].push({from:50,perKg:${b.perKg}});officeView('price')">+ Band</button>`:`<button class="x" onclick="savePrice();S.catRates['${k.k}'].splice(${i},1);officeView('price')">×</button>`}</td></tr>`).join('')).join('')}
@@ -667,10 +694,13 @@ function officeView(t){
      <h3 style="margin-top:14px">Customer offer prices (regular customers)</h3><div class="mut">Applied automatically when the sender's phone number matches.</div>
      <div class="tablewrap" style="margin-top:6px"><table class="list"><tr><th>Customer</th><th>Phone</th><th>Applies to</th><th>Over (kg)</th><th>Price per kg</th><th></th></tr>
      ${S.offers.map((o,i)=>`<tr><td><input data-o="${i}" data-f="name" value="${esc(o.name)}"></td><td><input data-o="${i}" data-f="phone" value="${esc(o.phone)}"></td>
-       <td><select data-o="${i}" data-f="cat"><option value="all" ${o.cat==='all'?'selected':''}>All weighed items</option>${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>`<option value="${k.k}" ${o.cat===k.k?'selected':''}>${k.name}</option>`).join('')}</select></td>
+       <td><select data-o="${i}" data-f="cat"><option value="all" ${o.cat==='all'?'selected':''}>All weighed items</option>${CATS.filter(k=>!k.fixed&&!k.custom&&!k.air).map(k=>`<option value="${k.k}" ${o.cat===k.k?'selected':''}>${k.name}</option>`).join('')}</select></td>
        <td><input data-o="${i}" data-f="over" type="number" step="1" value="${o.over}" style="width:90px"></td><td><input data-o="${i}" data-f="perKg" type="number" step="0.05" value="${o.perKg}" style="width:100px"></td>
        <td><button class="x" onclick="savePrice();S.offers.splice(${i},1);officeView('price')">×</button></td></tr>`).join('')}</table></div>
      <button class="btn sec sm" style="margin-top:6px" onclick="savePrice();S.offers.push({name:'',phone:'',cat:'sack',over:50,perKg:baseRate()});officeView('price')">+ Add customer offer</button>
+     <h3 style="margin-top:14px">Air cargo</h3><div class="row" style="flex-wrap:wrap;align-items:end"><div><label>Air rate per kg</label><input id="p_air" type="number" step="0.5" value="${S.airRate}"></div><div><label>Air minimum (kg)</label><input id="p_airmin" type="number" step="1" value="${S.airMinKg}"></div>
+     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);padding-bottom:12px"><input id="p_airfee" type="checkbox" style="width:auto" ${S.airFee?'checked':''}> Charge the service fee on air items too</label></div>
+     <div class="mut">Air minimum charge = ${S.airMinKg} kg × the air rate used on the invoice (${money(S.airMinKg*S.airRate)} at the standard rate). Drivers can enter a custom air rate; it's recorded in the edit history.</div>
      <h3 style="margin-top:14px">Service fee</h3>
      <div class="row" style="flex-wrap:wrap;align-items:center"><div><label>Service fee per item</label><input id="p_fee" type="number" step="0.5" value="${S.serviceFee}"></div>
      <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:22px"><input id="p_feefix" type="checkbox" style="width:auto" ${S.feeOnFixed?'checked':''}> Also charge it on fixed-price, custom and agreed-price items</label></div>
@@ -707,8 +737,8 @@ function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>isWaiting(p)).
 function renderList(){
   const q=oQ.toLowerCase().trim();
   const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name,i.receiver.city||'',i.container||'',i.flag||'',i.sender.phone||'',i.sender.phone2||'',i.receiver.phone||''].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
-  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th><input type="checkbox" style="width:auto" onclick="toggleAll(this.checked)"></th><th>Invoice</th><th>Tracking</th><th class="hide-m">Container</th><th>Status</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
-  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td onclick="event.stopPropagation()"><input type="checkbox" style="width:auto" ${SEL.has(i.no)?'checked':''} onchange="toggleSel('${i.no}',this.checked)"></td><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td class="hide-m">${contTag(i.container)}</td><td>${esc(curStatus(i))} ${holdTag(i)}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="13" class="mut">No invoices match.</td></tr>'}</table>`;
+  document.getElementById('listWrap').innerHTML=`<table class="list"><tr><th><input type="checkbox" style="width:auto" onclick="toggleAll(this.checked)"></th><th>Invoice</th><th>Tracking</th><th>Type</th><th class="hide-m">Container</th><th>Status</th><th class="hide-m">Job</th><th>Customer</th><th class="hide-m">Receiver</th><th class="hide-m">Driver</th><th class="hide-m">Created</th><th class="num">Total</th><th>Payment</th><th class="hide-m">Email</th></tr>
+  ${L.map(i=>`<tr class="click" onclick="showInvoice('${i.no}',true)"><td onclick="event.stopPropagation()"><input type="checkbox" style="width:auto" ${SEL.has(i.no)?'checked':''} onchange="toggleSel('${i.no}',this.checked)"></td><td><b>${i.no}</b></td><td>${esc(i.tracking)}</td><td>${i.mode==='air'?'<span class="tag" style="background:#f3e8fd;color:#6a1b9a">Air</span>':'<span class="tag t-conf">Sea</span>'}</td><td class="hide-m">${contTag(i.container)}</td><td>${esc(curStatus(i))} ${holdTag(i)}</td><td class="hide-m">${esc(i.wodelyJob||'-')}</td><td>${esc(i.sender.name)}</td><td class="hide-m">${esc(i.receiver.name)}</td><td class="hide-m">${esc(i.driver)}</td><td class="hide-m">${nowStr(i.createdAt)}</td><td class="num">${money(i.total)}</td><td>${tag(i)} <span class="mut">${i.payments.map(p=>PM[p.m]).join(' + ')}</span></td><td class="hide-m">${i.emailStatus==='Sent'?'<span class="tag t-paid">Sent</span>':'<span class="tag t-unpaid">'+(i.emailStatus||'—')+'</span>'}</td></tr>`).join('')||'<tr><td colspan="14" class="mut">No invoices match.</td></tr>'}</table>`;
 }
 function toggleSel(no,on){on?SEL.add(no):SEL.delete(no);const e=document.getElementById('selCount');if(e)e.textContent=SEL.size+' selected'}
 function toggleAll(on){document.querySelectorAll('#listWrap input[type=checkbox][onchange]').forEach(c=>{c.checked=on;c.onchange()})}
@@ -759,7 +789,7 @@ function savePrice(final){
   document.querySelectorAll('[data-o]').forEach(i=>{const o=S.offers[+i.dataset.o];o[i.dataset.f]=(i.dataset.f==='over'||i.dataset.f==='perKg')?+i.value:i.value});
   document.querySelectorAll('[data-x]').forEach(i=>{const x=S.extras[+i.dataset.x];x[i.dataset.f]=i.dataset.f==='amt'?+i.value:i.value});
   document.querySelectorAll('[data-fx]').forEach(i=>{const x=S.fixed[+i.dataset.fx];x[i.dataset.f]=i.dataset.f==='price'?+i.value:i.value});
-  S.serviceFee=+g('p_fee').value||0;S.feeOnFixed=g('p_feefix').checked;
+  S.airRate=+g('p_air').value||0;S.airMinKg=+g('p_airmin').value||0;S.airFee=g('p_airfee').checked;S.serviceFee=+g('p_fee').value||0;S.feeOnFixed=g('p_feefix').checked;
   S.company=g('p_co').value;S.address=g('p_addr').value;S.phone=g('p_ph').value;S.email=g('p_em').value;
   document.getElementById('coName').textContent=S.company;
   if(final){log('Settings','Office (Admin)','Pricing / company settings updated');save();toast('Settings saved. New invoices use these prices')}
@@ -770,7 +800,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci14_settings','ci14_invoices','ci14_audit','ci14_seq','ci14_seqc','ci14_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci15_settings','ci15_invoices','ci15_audit','ci15_seq','ci15_seqc','ci15_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
