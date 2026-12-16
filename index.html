@@ -162,20 +162,20 @@ const CATS=[
 const DRIVERS=['Driver Sam','Driver Ali','Driver Kofi'];
 const ME='Driver Sam';
 const JOBS=[
-  {id:'WD-10421',time:'10:30',sender:{name:'Grace Mensah',addr:'14 Elm Road, London E7 9QA',phone:'07700 900123',email:'grace@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
-  {id:'WD-10422',time:'12:00',sender:{name:'Daniel Okafor',addr:'7 Park Lane, Croydon CR0 2AB',phone:'07700 900456',email:'daniel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
-  {id:'WD-10425',time:'14:15',sender:{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
+  {id:'WD-10421',time:'10:30',note:'Sofa agreed £60 and mattress £35 on the phone. About 3 sacks.',sender:{name:'Grace Mensah',addr:'14 Elm Road, London E7 9QA',phone:'07700 900123',email:'grace@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
+  {id:'WD-10422',time:'12:00',note:'',sender:{name:'Daniel Okafor',addr:'7 Park Lane, Croydon CR0 2AB',phone:'07700 900456',email:'daniel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}},
+  {id:'WD-10425',time:'14:15',note:'Returning customer.',sender:{name:'Samuel Boateng',addr:'3 King St, Luton LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},receiver:{name:'',addr:'',phone:'',email:''}}
 ];
 const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Business Park, London',phone:'020 0000 0000',email:'accounts@yourcompany.com',currency:'£',perKg:2.50,minCharge:25,discountLimit:20,serviceFee:4,feeOnFixed:true,
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:2.50},{dest:'Ghana',perKg:2.20},{dest:'Nigeria',perKg:2.40},{dest:'India',perKg:2.80}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci4_settings',DEF_SETTINGS);
-let INV=load('ci4_invoices',null);
-let AUDIT=load('ci4_audit',[]);
-let seq=load('ci4_seq',1004);
+let S=load('ci5_settings',DEF_SETTINGS);
+let INV=load('ci5_invoices',null);
+let AUDIT=load('ci5_audit',[]);
+let seq=load('ci5_seq',1004);
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci4_settings',JSON.stringify(S));localStorage.setItem('ci4_invoices',JSON.stringify(INV));localStorage.setItem('ci4_audit',JSON.stringify(AUDIT));localStorage.setItem('ci4_seq',JSON.stringify(seq))}
+function save(){localStorage.setItem('ci5_settings',JSON.stringify(S));localStorage.setItem('ci5_invoices',JSON.stringify(INV));localStorage.setItem('ci5_audit',JSON.stringify(AUDIT));localStorage.setItem('ci5_seq',JSON.stringify(seq))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -209,19 +209,20 @@ function sampleSig(){const c=document.createElement('canvas');c.width=400;c.heig
 /* ---------- pricing ---------- */
 function rateFor(dest){const r=S.rates.find(r=>r.dest===dest);return r?+r.perKg:+S.perKg}
 function calc(inv){
-  let w=0,fixedT=0,fixedN=0,itemsN=0,custT=0,custN=0,refW=0;const byCat={};
+  let w=0,fixedT=0,fixedN=0,itemsN=0,custT=0,custN=0,refW=0,custW=0,agrT=0,agrN=0,agrW=0;const byCat={};
   inv.items.forEach(it=>{const q=+it.qty||1;
     if(it.cat==='fixed'){fixedT+=q*(+it.p||0);fixedN+=q;byCat.fixed=(byCat.fixed||0)+q*(+it.p||0);return}
-    if(it.cat==='cust'){custT+=q*(+it.p||0);custN+=q;refW+=q*(+it.w||0);byCat.cust=(byCat.cust||0)+q*(+it.w||0);return}
+    if(it.cat==='cust'){custT+=q*(+it.p||0);custN+=q;refW+=q*(+it.w||0);custW+=q*(+it.w||0);byCat.cust=(byCat.cust||0)+q*(+it.w||0);return}
+    if(it.agreed){agrT+=q*(+it.p||0);agrN+=q;refW+=q*(+it.w||0);agrW+=q*(+it.w||0);return}
     const lw=q*(+it.w||0);w+=lw;itemsN+=q;byCat[it.cat]=(byCat[it.cat]||0)+lw});
-  const feeN=itemsN+(S.feeOnFixed?fixedN+custN:0);const fee=feeN*(+S.serviceFee||0);
+  const feeN=itemsN+(S.feeOnFixed?fixedN+custN+agrN:0);const fee=feeN*(+S.serviceFee||0);
   const rate=rateFor(inv.dest);
   let freight=w*rate;let minApplied=false;
   if(w>0&&freight<S.minCharge){freight=+S.minCharge;minApplied=true}
   const ch=inv.charges.reduce((a,c)=>a+(+c.amt||0),0);
   const disc=+inv.discount||0;
-  const total=Math.max(0,freight+fixedT+custT+fee+ch-disc);
-  return {weight:w,byCat,rate,freight,minApplied,fixedT,fixedN,custT,custN,refW,feeN,fee,charges:ch,discount:disc,total};
+  const total=Math.max(0,freight+fixedT+custT+agrT+fee+ch-disc);
+  return {weight:w,byCat,rate,freight,minApplied,fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
 }
 function payStatus(inv){
   const total=inv.total||calc(inv).total;
@@ -260,7 +261,7 @@ function driverHome(){
   <div class="card" style="margin-top:12px">
     <h3>Today's jobs from Wodely</h3>
     <div class="mut" style="margin-bottom:6px">Collections booked in Wodely. Tap Invoice and the collection details are filled in. You add the receiver at the address.</div>
-    ${JOBS.map(j=>{const n=INV.filter(i=>i.wodelyJob===j.id).length;return `<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b><div class="mut">${esc(j.sender.addr)}<br>Job ${j.id}${n?` · <b style="color:var(--ok)">${n} invoice${n>1?'s':''}</b>`:''}</div></div>
+    ${JOBS.map(j=>{const n=INV.filter(i=>i.wodelyJob===j.id).length;return `<div class="job"><div><b>${j.time} · ${esc(j.sender.name)}</b><div class="mut">${esc(j.sender.addr)}${j.note?`<br><span style="color:#8a5200">Note: ${esc(j.note)}</span>`:''}<br>Job ${j.id}${n?` · <b style="color:var(--ok)">${n} invoice${n>1?'s':''}</b>`:''}</div></div>
       ${n?`<button class="btn sec sm" onclick="startInvoice('${j.id}')">+ Another receiver</button>`:`<button class="btn sm" onclick="startInvoice('${j.id}')">Invoice</button>`}</div>`}).join('')}
   </div>
   <div class="card">
@@ -283,6 +284,8 @@ function stepBar(){return `<div class="steptitle">Step ${step+1} of ${STEPS.leng
 function renderStep(){
   const el=document.getElementById('driver');const c=calc(D);
   let h=stepBar();
+  const jobNote=(JOBS.find(x=>x.id===D.wodelyJob)||{}).note;
+  if(jobNote&&step<=1)h+=`<div class="hint warn"><b>Office note from Wodely:</b> ${esc(jobNote)}</div>`;
   if(step===0){
     const prevR=prevReceivers(D.sender.phone);
     h+=`${D.extraFor?`<div class="hint warn">Second receiver for the same collection${D.wodelyJob?' (job '+D.wodelyJob+')':''}. The sender is copied from ${D.extraFor}. Enter the other receiver: this becomes its own invoice with its own invoice and tracking number.</div>`:
@@ -307,7 +310,7 @@ function renderStep(){
     <div class="card"><h3>${cat.name} <span class="mut" style="font-weight:400">· <span id="liveCat">${catSum(c)}</span></span></h3>
     ${cat.fixed?'<div class="mut" style="margin-bottom:8px">Items charged at a set price instead of by weight. Prices are set by the office.</div>':''}${cat.custom?'<div class="mut" style="margin-bottom:8px">Anything else. The driver enters the price, and it goes into the total. The weight is for reference only and is not charged.</div>':''}
     ${list.length?'':`<div class="mut" style="margin-bottom:8px">No ${cat.name.toLowerCase()} added yet.</div>`}
-    ${list.map((it,n)=>cat.fixed?fixedRow(it):cat.custom?custRow(it):cat.simple?
+    ${list.map((it,n)=>cat.fixed?fixedRow(it):cat.custom?custRow(it):cat.k==='furn'?furnRow(it):cat.simple?
       `<div class="item simple"><div class="idx">#${n+1}</div><div><label>${cat.unit} ${n+1} weight (kg)</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div><button class="x" onclick="delItem(${it.i})">×</button></div>`:
       `<div class="item"><div><label>Description</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="${curCat==='elec'?'e.g. Fridge':curCat==='furn'?'e.g. Sofa':'Item'}" oninput="liveItem(this)"></div><div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div><div><label>Kg each</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div><button class="x" onclick="delItem(${it.i})">×</button></div>`).join('')}
     <button class="btn sec" style="width:100%;margin-top:6px" onclick="addItem()">+ Add ${cat.simple?cat.unit.toLowerCase():cat.fixed?'fixed-price item':'item'}</button>
@@ -321,6 +324,7 @@ function renderStep(){
       <tr><td>Rate (${esc(D.dest)})</td><td>${money(c.rate)} / kg</td></tr>
       <tr><td>Freight${c.minApplied?' <span class="mut">(minimum charge)</span>':''}</td><td>${money(c.freight)}</td></tr>
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>`:''}
+      ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td>${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td>${money(c.custT)}</td></tr>`:''}
       ${c.fee?`<tr><td>Service fee (${c.feeN} items × ${money(S.serviceFee)})</td><td>${money(c.fee)}</td></tr>`:''}
       ${D.charges.map(ch=>`<tr><td>${esc(ch.name)}</td><td>${money(ch.amt)}</td></tr>`).join('')}
@@ -377,10 +381,18 @@ function renderStep(){
   if(step===3)payInfo();
   window.scrollTo(0,0);
 }
-function summaryHtml(c){return `<h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>`<tr><td>${k.name} (${D.items.filter(i=>i.cat===k.k).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Chargeable weight</td><td id="liveW">${kg(c.weight)}</td></tr>
+function summaryHtml(c){return `<h3>Summary</h3><table class="sumtable">${CATS.filter(k=>!k.fixed&&!k.custom).map(k=>`<tr><td>${k.name}${k.k==='furn'&&c.agrN?' by weight':''} (${D.items.filter(i=>i.cat===k.k&&!i.agreed).length})</td><td>${kg(c.byCat[k.k]||0)}</td></tr>`).join('')}<tr class="tot"><td>Chargeable weight</td><td id="liveW">${kg(c.weight)}</td></tr>
       <tr><td>Fixed-price items (${c.fixedN})</td><td>${money(c.fixedT)}</td></tr>
-      <tr><td>Custom items (${c.custN})<br><span class="mut">${kg(c.refW)} for reference only</span></td><td>${money(c.custT)}</td></tr><tr><td>Items for service fee</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table>`}
-function catSum(c){return curCat==='fixed'?money(c.byCat.fixed||0):curCat==='cust'?money(c.custT)+' · '+kg(c.refW)+' (ref.)':kg(c.byCat[curCat]||0)}
+      ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})<br><span class="mut">${kg(c.agrW)} for reference only</span></td><td>${money(c.agrT)}</td></tr>`:''}
+      <tr><td>Custom items (${c.custN})<br><span class="mut">${kg(c.custW)} for reference only</span></td><td>${money(c.custT)}</td></tr><tr><td>Items for service fee</td><td>${c.feeN} × ${money(S.serviceFee)}</td></tr></table>`}
+function catSum(c){return curCat==='fixed'?money(c.byCat.fixed||0):curCat==='cust'?money(c.custT)+' · '+kg(c.custW)+' (ref.)':curCat==='furn'&&c.agrN?kg(c.byCat.furn||0)+' + '+money(c.agrT)+' agreed':kg(c.byCat[curCat]||0)}
+function furnRow(it){const a=!!it.agreed;return `<div class="item cx" style="margin-bottom:2px"><div><label>Description</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="e.g. Sofa, mattress" oninput="liveItem(this)"></div>
+   <div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div>
+   <div><label>Kg each${a?' (ref.)':''}</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div>
+   <div><label>Price each</label><input type="number" step="0.5" min="0" inputmode="decimal" data-i="${it.i}" data-f="p" value="${a?it.p:''}" ${a?'':'disabled placeholder="by kg"'} oninput="liveItem(this)"></div>
+   <button class="x" onclick="delItem(${it.i})">×</button></div>
+   <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt);margin:0 0 12px"><input type="checkbox" style="width:auto" ${a?'checked':''} onchange="setAgreed(${it.i},this.checked)"> Agreed price (negotiated by the office), weight for reference only</label>`}
+function setAgreed(i,on){saveItems();D.items[i].agreed=on;if(!on)D.items[i].p='';renderStep()}
 function custRow(it){return `<div class="item cx"><div><label>Description</label><input data-i="${it.i}" data-f="desc" value="${esc(it.desc)}" placeholder="e.g. Bicycle, generator" oninput="liveItem(this)"></div>
    <div><label>Qty</label><input type="number" min="1" inputmode="numeric" data-i="${it.i}" data-f="qty" value="${it.qty}" oninput="liveItem(this)"></div>
    <div><label>Kg each (ref.)</label><input type="number" step="0.1" min="0" inputmode="decimal" data-i="${it.i}" data-f="w" value="${it.w}" oninput="liveItem(this)"></div>
@@ -409,7 +421,7 @@ function readStep0(){
   D.receiver={name:g('r_name'),addr:g('r_addr'),phone:g('r_phone'),email:g('r_email')};
   D.dest=document.getElementById('dest').value;
 }
-function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.custom?{cat:'cust',desc:'',qty:1,w:'',p:''}:cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
+function addItem(){saveItems();const cat=CATS.find(x=>x.k===curCat);D.items.push(cat.custom?{cat:'cust',desc:'',qty:1,w:'',p:''}:curCat==='furn'?{cat:'furn',desc:'',qty:1,w:'',p:'',agreed:false}:cat.fixed?{cat:'fixed',desc:S.fixed[0]?S.fixed[0].name:'',qty:1,w:0,p:S.fixed[0]?S.fixed[0].price:''}:{cat:curCat,desc:'',qty:1,w:''});renderStep();
   const ins=document.querySelectorAll('[data-f="'+(cat.simple?'w':'desc')+'"]');if(ins.length)ins[ins.length-1].focus()}
 function delItem(i){saveItems();D.items.splice(i,1);renderStep()}
 function saveItems(){document.querySelectorAll('[data-i]').forEach(inp=>{const it=D.items[+inp.dataset.i];if(it)it[inp.dataset.f]=inp.value})}
@@ -440,7 +452,7 @@ function validate(){
   if(step===0){readStep0();if(!D.sender.name||!D.sender.phone)return 'Enter at least the sender name and phone';if(!D.receiver.name||!D.receiver.addr)return 'Enter the receiver name and delivery address';
     if(D.sender.email&&!/^\S+@\S+\.\S+$/.test(D.sender.email))return 'Sender email looks wrong'}
   if(step===1){saveItems();D.items=D.items.filter(i=>i.cat==='fixed'||+i.w>0||i.desc||+i.p>0);if(!D.items.length)return 'Add at least one item';
-    if(D.items.some(i=>i.cat!=='fixed'&&i.cat!=='cust'&&!(+i.w>0)))return 'Every item needs a weight';if(D.items.some(i=>i.cat==='cust'&&(!(+i.p>0)||!i.desc)))return 'Custom items need a description and a price';if(D.items.some(i=>i.cat==='fixed'&&(!(+i.p>0)||!i.desc)))return 'Fixed-price items need a description and a price'}
+    if(D.items.some(i=>i.cat!=='fixed'&&i.cat!=='cust'&&!i.agreed&&!(+i.w>0)))return 'Every item needs a weight';if(D.items.some(i=>i.agreed&&(!(+i.p>0)||!i.desc)))return 'Agreed-price items need a description and the agreed price';if(D.items.some(i=>i.cat==='cust'&&(!(+i.p>0)||!i.desc)))return 'Custom items need a description and a price';if(D.items.some(i=>i.cat==='fixed'&&(!(+i.p>0)||!i.desc)))return 'Fixed-price items need a description and a price'}
   if(step===2){D.tracking=document.getElementById('trk').value.trim();if(!D.tracking)return 'Enter or generate a tracking number';
     if(INV.some(i=>i.tracking.toLowerCase()===D.tracking.toLowerCase()))return 'Tracking number '+D.tracking+' is already used on another invoice'}
   if(step===3){const c=calc(D);if(!D.split)D.payments[0].a=c.total;
@@ -490,8 +502,8 @@ function invoiceDoc(inv){
   const c=calc(inv);const st=payStatus(inv);
   let rows='';
   CATS.forEach(k=>{const its=inv.items.filter(i=>i.cat===k.k);if(!its.length)return;
-    rows+=`<tr class="catrow"><td colspan="3">${k.name}</td><td class="r">${k.fixed?money(c.byCat.fixed):k.custom?money(c.custT):''}</td><td class="r">${k.fixed?'':k.custom?kg(c.refW)+' (ref.)':kg(c.byCat[k.k])}</td></tr>`;
-    its.forEach((it,n)=>{rows+=k.custom?`<tr><td>${esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${it.w?kg(it.w):'-'}</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">${it.w?kg((it.qty||1)*it.w)+' (ref.)':'-'}</td></tr>`:k.fixed?`<tr><td>${esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">-</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">-</td></tr>`:
+    rows+=`<tr class="catrow"><td colspan="3">${k.name}</td><td class="r">${k.fixed?money(c.byCat.fixed):k.custom?money(c.custT):k.k==='furn'&&c.agrN?money(c.agrT):''}</td><td class="r">${k.fixed?'':k.custom?kg(c.custW)+' (ref.)':kg(c.byCat[k.k]||0)}</td></tr>`;
+    its.forEach((it,n)=>{rows+=it.agreed?`<tr><td>${esc(it.desc||'Item')} <span style="color:#667">(agreed price)</span></td><td class="r">${it.qty||1}</td><td class="r">${it.w?kg(it.w):'-'}</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">${it.w?kg((it.qty||1)*it.w)+' (ref.)':'-'}</td></tr>`:k.custom?`<tr><td>${esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${it.w?kg(it.w):'-'}</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">${it.w?kg((it.qty||1)*it.w)+' (ref.)':'-'}</td></tr>`:k.fixed?`<tr><td>${esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">-</td><td class="r">${money((it.qty||1)*it.p)}</td><td class="r">-</td></tr>`:
       `<tr><td>${k.simple?k.unit+' '+(n+1):esc(it.desc||'Item')}</td><td class="r">${it.qty||1}</td><td class="r">${kg(it.w)}</td><td></td><td class="r">${kg((it.qty||1)*it.w)}</td></tr>`})});
   return `<div class="inv">
    <div class="hd"><div class="co"><div class="logo">C</div><div><b style="font-size:16px">${esc(S.company)}</b><br>${esc(S.address)}<br>${esc(S.phone)} · ${esc(S.email)}</div></div>
@@ -499,11 +511,12 @@ function invoiceDoc(inv){
    <div class="parties"><div><div class="lbl">Sender</div><b>${esc(inv.sender.name)}</b><br>${esc(inv.sender.addr)}<br>${esc(inv.sender.phone)}<br>${esc(inv.sender.email)}</div>
    <div><div class="lbl">Receiver</div><b>${esc(inv.receiver.name)}</b><br>${esc(inv.receiver.addr)}<br>${esc(inv.receiver.phone)}<br>${esc(inv.receiver.email)}</div></div>
    <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Kg each</th><th class="r">Price</th><th class="r">Weight</th></tr></thead><tbody>${rows}
-   <tr><td colspan="4"><b>Chargeable weight</b></td><td class="r"><b>${kg(c.weight)}</b></td></tr>${c.refW?`<tr><td colspan="4">Custom items weight (reference only, not charged)</td><td class="r">${kg(c.refW)}</td></tr>`:''}</tbody></table>
+   <tr><td colspan="4"><b>Chargeable weight</b></td><td class="r"><b>${kg(c.weight)}</b></td></tr>${c.refW?`<tr><td colspan="4">Weight of custom and agreed-price items (reference only, not charged)</td><td class="r">${kg(c.refW)}</td></tr>`:''}</tbody></table>
    <div class="bottom">
     <div><table>
       <tr><td>Freight: ${kg(c.weight)} × ${money(c.rate)}/kg (${esc(inv.dest)})${c.minApplied?' (minimum charge)':''}</td><td class="r">${money(c.freight)}</td></tr>
       ${c.fixedN?`<tr><td>Fixed-price items (${c.fixedN})</td><td class="r">${money(c.fixedT)}</td></tr>`:''}
+      ${c.agrN?`<tr><td>Agreed-price furniture (${c.agrN})</td><td class="r">${money(c.agrT)}</td></tr>`:''}
       ${c.custN?`<tr><td>Custom items (${c.custN})</td><td class="r">${money(c.custT)}</td></tr>`:''}
       ${c.fee?`<tr><td>Service fee: ${c.feeN} items × ${money(S.serviceFee)}</td><td class="r">${money(c.fee)}</td></tr>`:''}
       ${inv.charges.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${money(x.amt)}</td></tr>`).join('')}
@@ -571,7 +584,7 @@ function officeView(t){
      <button class="btn sec sm" onclick="savePrice();S.rates.push({dest:'New destination',perKg:S.perKg});officeView('price')">+ Add destination</button>
      <h3 style="margin-top:14px">Service fee</h3>
      <div class="row" style="flex-wrap:wrap;align-items:center"><div><label>Service fee per item</label><input id="p_fee" type="number" step="0.5" value="${S.serviceFee}"></div>
-     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:22px"><input id="p_feefix" type="checkbox" style="width:auto" ${S.feeOnFixed?'checked':''}> Also charge it on fixed-price and custom items</label></div>
+     <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin-top:22px"><input id="p_feefix" type="checkbox" style="width:auto" ${S.feeOnFixed?'checked':''}> Also charge it on fixed-price, custom and agreed-price items</label></div>
      <h3 style="margin-top:14px">Fixed-price items</h3>
      ${S.fixed.map((x,i)=>`<div class="row" style="margin-bottom:6px"><input data-fx="${i}" data-f="name" value="${esc(x.name)}"><input data-fx="${i}" data-f="price" type="number" step="0.5" value="${x.price}" style="max-width:130px"></div>`).join('')}
      <button class="btn sec sm" onclick="savePrice();S.fixed.push({name:'New item',price:50});officeView('price')">+ Add fixed-price item</button>
@@ -619,7 +632,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci4_settings','ci4_invoices','ci4_audit','ci4_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci5_settings','ci5_invoices','ci5_audit','ci5_seq'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
