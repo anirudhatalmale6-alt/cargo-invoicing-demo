@@ -183,9 +183,12 @@ let INV=load('ci16_invoices',null);
 let AUDIT=load('ci16_audit',[]);
 let seq=load('ci16_seq',1004);
 let seqC=load('ci16_seqc',1002);
-let CONT=load('ci16_cont',null);let SEL=new Set();
+let CONT=load('ci16_cont',null);
+const PERMS=[['verify','Verify payments (mark confirmed)'],['edit','Edit invoice details'],['pricing','Change pricing & settings'],['hold','Put on hold / release holds'],['invc','See INVC (cash series) invoices'],['reports','See driver & cash reports'],['export','Export to Excel'],['containers','Manage containers & delivery sheets'],['status','Update tracking status'],['users','Manage users']];
+const ROLES={admin:'Admin',office:'Office staff',driver:'Collection driver',delivery:'Delivery driver / agent'};
+let USERS=load('ci16_users',[{name:'Owner',login:'owner',role:'admin',active:true,perms:PERMS.map(p=>p[0])},{name:'Sarah (office)',login:'sarah',role:'office',active:true,perms:['verify','status','containers']},{name:'Driver Sam',login:'sam',role:'driver',active:true,perms:[]},{name:'Driver Ali',login:'ali',role:'driver',active:true,perms:[]},{name:'Driver Kofi',login:'kofi',role:'driver',active:true,perms:[]},{name:'Accra agent',login:'accra1',role:'delivery',active:true,perms:[],containers:['GH-JAN-01']}]);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci16_settings',JSON.stringify(S));localStorage.setItem('ci16_invoices',JSON.stringify(INV));localStorage.setItem('ci16_audit',JSON.stringify(AUDIT));localStorage.setItem('ci16_seq',JSON.stringify(seq));localStorage.setItem('ci16_seqc',JSON.stringify(seqC));localStorage.setItem('ci16_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci16_users',JSON.stringify(USERS));localStorage.setItem('ci16_settings',JSON.stringify(S));localStorage.setItem('ci16_invoices',JSON.stringify(INV));localStorage.setItem('ci16_audit',JSON.stringify(AUDIT));localStorage.setItem('ci16_seq',JSON.stringify(seq));localStorage.setItem('ci16_seqc',JSON.stringify(seqC));localStorage.setItem('ci16_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -655,6 +658,7 @@ function officeView(t){
    <button class="${oTab==='rep'?'on':''}" onclick="officeView('rep')">Driver report</button>
    <button class="${oTab==='price'?'on':''}" onclick="officeView('price')">Pricing</button>
    <button class="${oTab==='audit'?'on':''}" onclick="officeView('audit')">Audit log</button>
+   <button class="${oTab==='users'?'on':''}" onclick="officeView('users')">Users</button>
    <button class="btn sec sm" style="margin-left:auto" onclick="resetDemo()">Reset demo</button></div>`;
   if(failed.length)h+=`<div class="hint bad">${failed.length} invoice(s) could not be emailed: ${failed.map(i=>i.no).join(', ')}. Open the invoice to resend it.</div>`;
   if(oTab==='inv'){
@@ -727,6 +731,15 @@ function officeView(t){
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt);margin-top:10px"><input id="notifyCust" type="checkbox" style="width:auto" checked> When I update a container, also notify the customers (email / SMS) about the new status</label>
     <div class="mut" style="margin-top:8px">To add shipments: go to Invoices, tick them, choose the container and click "Add to container".</div></div>`;
   }
+  if(oTab==='users'){
+    h+=`<div class="card"><h3>Users & permissions</h3><div class="mut" style="margin-bottom:8px">The admin creates a login for each person and ticks what they're allowed to do. Collection drivers only see their own invoices. Delivery drivers / agents only see the containers given to them (no prices).</div>
+    <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><input id="u_name" placeholder="Full name"><input id="u_login" placeholder="Login / username"><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='office'?'selected':''}>${v}</option>`).join('')}</select><button class="btn" style="flex:0 0 auto" onclick="addUser()">Create user</button></div>
+    <div class="tablewrap"><table class="list"><tr><th>User</th><th>Role</th>${PERMS.map(p=>`<th style="white-space:normal;font-size:10px;max-width:80px">${p[1]}</th>`).join('')}<th>Active</th></tr>
+    ${USERS.map((u,i)=>`<tr><td><b>${esc(u.name)}</b><div class="mut">${esc(u.login)}</div></td><td>${ROLES[u.role]}${u.role==='delivery'?`<div class="mut" style="white-space:normal">Containers: ${esc((u.containers||[]).join(', ')||'none')}</div>`:''}</td>
+      ${PERMS.map(p=>u.role==='office'?`<td style="text-align:center"><input type="checkbox" style="width:auto" ${u.perms.includes(p[0])?'checked':''} onchange="togglePerm(${i},'${p[0]}',this.checked)"></td>`:`<td style="text-align:center;color:#a0aab5">${u.role==='admin'?'✓':'-'}</td>`).join('')}
+      <td style="text-align:center"><input type="checkbox" style="width:auto" ${u.active?'checked':''} ${u.role==='admin'&&i===0?'disabled':''} onchange="USERS[${i}].active=this.checked;log('Users','Office (Admin)','${esc(u.login)} '+(this.checked?'activated':'deactivated'));save()"></td></tr>`).join('')}</table></div>
+    <div class="mut" style="margin-top:8px">Admin has every permission. Office staff get only what's ticked: for example, Sarah can verify payments and update tracking, but can't change prices or see INVC invoices. Every change is recorded in the audit log.</div></div>`;
+  }
   if(oTab==='audit'){
     h+=`<div class="card"><h3>Audit log</h3><div class="mut" style="margin-bottom:8px">Every change to an invoice or a payment, with who made it and when.</div><div class="audit">${AUDIT.map(a=>`<div><b>${nowStr(a.at)}</b> · ${esc(a.inv)} · ${esc(a.who)}: ${esc(a.what)}</div>`).join('')}</div></div>`;
   }
@@ -769,6 +782,9 @@ function removeFromCont(no,name,fromInv){const i=INV.find(x=>x.no===no);unCont(i
 function removeSelected(){if(!SEL.size){toast('Tick one or more shipments first');return}let k=0;SEL.forEach(no=>{const i=INV.find(x=>x.no===no);if(i&&i.container){log(no,'Office (Admin)','Removed from container '+i.container+' (now not in any container)');unCont(i);k++}});SEL.clear();save();officeView('inv');toast(k+' shipment(s) removed from their container')}
 function setFlag(no){const i=INV.find(x=>x.no===no);const f=document.getElementById('flagSel').value;const n=document.getElementById('flagNote').value.trim();
   if(f){i.flag=f;i.flagNote=n;log(no,'Office (Admin)','Internal flag: '+f+(n?' ('+n+')':''))}else{if(i.flag)log(no,'Office (Admin)','Internal flag removed ('+i.flag+')');delete i.flag;delete i.flagNote}save();showInvoice(no,true);officeView();toast('Saved')}
+function addUser(){const n=document.getElementById('u_name').value.trim(),l=document.getElementById('u_login').value.trim(),r=document.getElementById('u_role').value;if(!n||!l){toast('Enter a name and a login');return}if(USERS.some(u=>u.login===l)){toast('That login already exists');return}
+  USERS.push({name:n,login:l,role:r,active:true,perms:r==='admin'?PERMS.map(p=>p[0]):[]});log('Users','Office (Admin)',`User ${l} created (${ROLES[r]})`);save();officeView('users');toast('User created. A login link would be sent to them (demo)')}
+function togglePerm(i,p,on){const u=USERS[i];u.perms=u.perms.filter(x=>x!==p);if(on)u.perms.push(p);log('Users','Office (Admin)',`${u.login}: ${on?'allowed':'removed'} "${(PERMS.find(x=>x[0]===p)||[p,p])[1]}"`);save()}
 function setContColor(n,c){const x=CONT.find(y=>y.name===n);x.color=c;save();officeView()}
 function setHold(no,v){const i=INV.find(x=>x.no===no);if(v===null)delete i.hold;else i.hold=v;log(no,'Office (Admin)',v==='on'?'Put on delivery hold':v==='off'?'Delivery hold released (allowed to deliver)':'Delivery hold set back to automatic (by payment)');save();showInvoice(no,true);officeView()}
 function exportSheet(name){const rows=[['#','Tracking','Parcels','Parcel numbers','Receiver','Address','City/Village','Mobile 1','Mobile 2','Delivery notes','Sender']];
@@ -800,7 +816,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci16_settings','ci16_invoices','ci16_audit','ci16_seq','ci16_seqc','ci16_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci16_settings','ci16_invoices','ci16_audit','ci16_seq','ci16_seqc','ci16_users','ci16_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
