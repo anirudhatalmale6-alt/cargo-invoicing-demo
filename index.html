@@ -176,14 +176,14 @@ const DEF_SETTINGS={company:'Your Cargo Company',address:'Unit 1, Example Busine
   fixed:[{name:'Washing machine',price:100},{name:'Fridge freezer',price:120},{name:'Cooker',price:90}],
   rates:[{dest:'Standard (all destinations)',perKg:1.50}],
   extras:[{name:'Packing materials',amt:10},{name:'Home collection',amt:15},{name:'Insurance',amt:12}]};
-let S=load('ci13_settings',DEF_SETTINGS);
-let INV=load('ci13_invoices',null);
-let AUDIT=load('ci13_audit',[]);
-let seq=load('ci13_seq',1004);
-let seqC=load('ci13_seqc',1002);
-let CONT=load('ci13_cont',null);let SEL=new Set();
+let S=load('ci14_settings',DEF_SETTINGS);
+let INV=load('ci14_invoices',null);
+let AUDIT=load('ci14_audit',[]);
+let seq=load('ci14_seq',1004);
+let seqC=load('ci14_seqc',1002);
+let CONT=load('ci14_cont',null);let SEL=new Set();
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):JSON.parse(JSON.stringify(d))}catch(e){return JSON.parse(JSON.stringify(d))}}
-function save(){localStorage.setItem('ci13_settings',JSON.stringify(S));localStorage.setItem('ci13_invoices',JSON.stringify(INV));localStorage.setItem('ci13_audit',JSON.stringify(AUDIT));localStorage.setItem('ci13_seq',JSON.stringify(seq));localStorage.setItem('ci13_seqc',JSON.stringify(seqC));localStorage.setItem('ci13_cont',JSON.stringify(CONT))}
+function save(){localStorage.setItem('ci14_settings',JSON.stringify(S));localStorage.setItem('ci14_invoices',JSON.stringify(INV));localStorage.setItem('ci14_audit',JSON.stringify(AUDIT));localStorage.setItem('ci14_seq',JSON.stringify(seq));localStorage.setItem('ci14_seqc',JSON.stringify(seqC));localStorage.setItem('ci14_cont',JSON.stringify(CONT))}
 function money(n){return S.currency+(Math.round((+n||0)*100)/100).toFixed(2)}
 function kg(n){return (Math.round((+n||0)*100)/100).toString()+' kg'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -202,7 +202,7 @@ if(!INV){
    mkSeed('INVC-1001','TRK-58810',DRIVERS[1],t-3*3600e3,{name:'Samuel Boateng',addr:'3 King St, Luton',postcode:'LU1 2AA',phone:'07700 900321',email:'samuel@example.com'},{name:'Esi Boateng',addr:'House 12, Asafo Market Road',city:'Kumasi',phone:'+233 24 000 4444',phone2:'+233 20 000 7777',email:'',notes:'Call before delivery. Gate is blue.'},'Standard (all destinations)',
      [{c:'sack',w:20},{c:'sack',w:18},{c:'sack',w:19},{c:'suit',w:26},{c:'suit',w:23},{c:'elec',d:'Domestic appliance',q:1,w:15},{c:'furn',d:'Furniture item',q:1,w:29},{c:'furn',d:'Furniture item',q:1,w:26},{c:'fixed',d:'Washing machine',q:1,p:100}],[{m:'cash',a:'rest',st:'Received'}]),
    mkSeed('INV-1001','TRK-58811',DRIVERS[2],t-2*3600e3,{name:'Mary Johnson',addr:'21 Oak Ave, Reading',postcode:'RG1 3BB',phone:'07700 900654',email:'mary@example.com'},{name:'Peter Johnson',addr:'Plot 5, Wuse 2',city:'Abuja',phone:'+234 81 000 5555',phone2:'',email:'',notes:''},'Nigeria',
-     [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Pending Verification'}]),
+     [{c:'box',w:30},{c:'elec',d:'42" TV',q:1,w:15},{c:'furn',d:'Dining chairs',q:4,w:6}],[{m:'cash',a:100,st:'Received'},{m:'bank',a:'rest',st:'Unpaid',note:'Customer will transfer today'}]),
    mkSeed('INV-1002','TRK-58812',DRIVERS[1],t-1*3600e3,{name:'Ahmed Khan',addr:'9 Mill Rd, Birmingham',postcode:'B9 4CC',phone:'07700 900987',email:'ahmed@example.com'},{name:'Bilal Khan',addr:'Street 4, Model Town',city:'Lahore',phone:'+92 300 000 6666',phone2:'+92 321 000 8888',email:'',notes:'Deliver after 5pm'},'Standard (all destinations)',
      [{c:'suit',w:28},{c:'suit',w:26},{c:'cust',d:'Sewing machine',q:1,w:12,p:35}],[{m:'card',a:'rest',st:'Pending Verification'}]),
    mkSeed('INV-1003','TRK-58813',DRIVERS[2],t-4*3600e3,{name:'Joseph Asante',addr:'40 Green Lane, Leeds',postcode:'LS8 1AB',phone:'07700 900111',email:'joseph@example.com'},{name:'Abena Asante',addr:'Near Methodist Church',city:'Takoradi',phone:'+233 26 000 9999',phone2:'',email:'',notes:''},'Standard (all destinations)',
@@ -225,7 +225,7 @@ const CCOL=['#1d6fa5','#2e7d32','#c62828','#6a1b9a','#ef6c00','#00838f','#ad1457
 if(!CONT){CONT=[{name:'GH-JAN-01',dest:'Ghana',created:Date.now()-86400e3,color:CCOL[0]},{name:'NG-JAN-01',dest:'Nigeria',created:Date.now()-3600e3,color:CCOL[1]}];save()}
 function contColor(n){const c=CONT.find(x=>x.name===n);return (c&&c.color)||'#607d8b'}
 function contTag(n){return n?`<span class="tag" style="background:${contColor(n)};color:#fff">${esc(n)}</span>`:'-'}
-function isHeld(inv){if(inv.hold==='on')return true;if(inv.hold==='off')return false;const p=payStatus(inv);return p.k==='unpaid'||!!p.short}
+function isHeld(inv){if(inv.hold==='on')return true;if(inv.hold==='off')return false;return !!payStatus(inv).short}
 function holdTag(inv){return (isHeld(inv)?'<span class="tag t-unpaid">ON HOLD · NOT PAID</span> ':'')+(inv.flag?`<span class="tag" style="background:#4e342e;color:#fff">${esc(inv.flag)}</span>`:'')}
 function blocked(inv){return isHeld(inv)||!!inv.flag}
 function blockReason(inv){return inv.flag?inv.flag.toUpperCase()+' (RESTRICTED ITEMS)':'NOT PAID - ON HOLD'}
@@ -261,18 +261,20 @@ function calc(inv){
   const total=Math.max(0,freight+fixedT+custT+agrT+fee+ch-disc);
   return {weight:w,byCat,rate,freight,minApplied,lines,minAdj,minKg,minCharge,fixedT,fixedN,custT,custN,refW,custW,agrT,agrN,agrW,feeN,fee,charges:ch,discount:disc,total};
 }
+const OK_ST=['Received','Confirmed'];
+function isWaiting(p){return !OK_ST.includes(p.st)}
 function payStatus(inv){
   const total=inv.total||calc(inv).total;
   const ps=inv.payments.filter(p=>+p.a>0);
-  if(!ps.length)return {k:'unpaid',label:'Unpaid'};
-  const sum=ps.reduce((a,p)=>a+(+p.a),0);
-  const pending=ps.some(p=>p.st==='Pending Verification');
-  const short=sum+0.005<total;
-  if(pending)return {k:'pend',label:short?'Pending Verification · Part paid':'Pending Verification',short};
-  if(short)return {k:'part',label:'Part paid',short};
-  const hasConfirmed=ps.some(p=>p.st==='Confirmed');
-  return hasConfirmed?{k:'conf',label:'Confirmed'}:{k:'paid',label:'Paid'};
+  if(!ps.length)return {k:'unpaid',label:'Unpaid',short:true};
+  const got=ps.filter(p=>!isWaiting(p)).reduce((a,p)=>a+(+p.a),0);
+  const short=got+0.005<total;
+  if(!short){return ps.some(p=>p.st==='Confirmed')?{k:'conf',label:'Confirmed'}:{k:'paid',label:'Paid'}}
+  if(ps.some(p=>p.st==='Pending Verification'))return {k:'pend',label:got>0?'Pending Verification · Part paid':'Pending Verification',short};
+  if(got>0)return {k:'part',label:'Part paid',short};
+  return {k:'unpaid',label:'Unpaid',short};
 }
+function initialSt(m){return m==='cash'?'Received':m==='card'?'Pending Verification':'Unpaid'}
 function tag(inv){const s=payStatus(inv);return `<span class="tag t-${s.k}">${s.label}</span>`}
 const PM={cash:'Cash',card:'Card',bank:'Bank Transfer'};
 const STATUSES=['Collected','At UK warehouse','Loaded in container','Shipped / departed UK','Arrived at port','Customs clearance','Out for delivery','Delivered'];
@@ -403,13 +405,14 @@ function renderStep(){
       ${D.split?`<div class="mut" style="margin-bottom:6px">Payment ${i+1}</div>`:''}
       <div class="pm">${Object.keys(PM).map(m=>`<button class="${p.m===m?'on':''}" onclick="setPM(${i},'${m}')">${PM[m]}</button>`).join('')}</div>
       ${D.split?`<label>Amount</label><input type="number" min="0" step="0.01" inputmode="decimal" value="${p.a}" oninput="D.payments[${i}].a=this.value;payInfo()">`:''}
-      <div class="mut">${p.m==='cash'?'Status: <b style="color:var(--ok)">Received</b> (cash is collected now)':'Status: <b style="color:var(--warn)">Pending Verification</b>. The office confirms it once the money arrives.'}</div>
+      <div class="mut">${p.m==='cash'?'Status: <b style="color:var(--ok)">Received</b> (cash is collected now)':p.m==='card'?'Status: <b style="color:var(--warn)">Pending Verification</b>. The office confirms it once the money arrives.':'Status: <b style="color:var(--bad)">Unpaid</b> until the office confirms the bank transfer has arrived.'}</div>
+      <label>Comment</label><input value="${esc(p.note||'')}" placeholder="${p.m==='bank'?'e.g. bank reference, paying tonight':p.m==='card'?'e.g. last 4 digits, terminal receipt no.':'e.g. paid with £50 notes'}" oninput="D.payments[${i}].note=this.value">
       ${D.split&&D.payments.length>1?`<button class="btn bad sm" style="margin-top:8px" onclick="D.payments.splice(${i},1);renderStep()">Remove</button>`:''}
     </div>`).join('')}
     ${D.split?`<button class="btn sec" onclick="D.payments.push({m:'bank',a:''});renderStep()">+ Add another payment</button>`:''}
     <div id="payInfo"></div>
     </div>
-    <div class="hint warn">Card and bank payments are never counted as received until the office verifies them.</div>`;
+    <div class="hint warn">Card and bank payments are never counted as received until the office verifies them. Bank transfers count as Unpaid, and any payment not yet verified keeps the shipment on hold for delivery.</div>`;
   }
   if(step===4){
     h+=`<div class="card"><h3>Customer, please sign below</h3>
@@ -520,7 +523,7 @@ function finalise(preview){
   const c=calc(D);
   return {no:nextNo(),tracking:D.tracking,wodelyJob:D.wodelyJob,driver:D.driver,createdAt:Date.now(),signedAt:D.signedAt,signName:D.signName,sender:{...D.sender},receiver:{...D.receiver},dest:D.dest,
     items:D.items.map(i=>({...i,qty:+i.qty||1,w:i.cat==='fixed'?0:(+i.w||0),p:+i.p||0})),charges:D.charges.map(x=>({...x})),discount:c.discount,discReason:D.discReason,
-    payments:D.payments.filter(p=>+p.a>0).map(p=>({m:p.m,a:+p.a,st:p.m==='cash'?'Received':'Pending Verification'})),signature:D.signature,photos:D.photos,total:c.total,emailStatus:preview?'':'Sent'};
+    payments:D.payments.filter(p=>+p.a>0).map(p=>({m:p.m,a:+p.a,st:initialSt(p.m),note:(p.note||'').trim()})),signature:D.signature,photos:D.photos,total:c.total,emailStatus:preview?'':'Sent'};
 }
 function submitInv(){
   const b=document.getElementById('submitBtn');if(b.disabled)return;b.disabled=true;b.textContent='Submitting...';
@@ -593,7 +596,10 @@ function showInvoice(no,office){
   document.getElementById('modalBody').innerHTML=`<div id="printArea">${invoiceDoc(inv,office)}</div>
    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="window.print()">Download / print PDF</button>
    ${office?`<button class="btn sec" onclick="resend('${no}')">Resend email</button><button class="btn sec" onclick="editInv('${no}')">Edit details</button>`:''}</div>
-   ${office&&inv.payments.some(p=>p.st==='Pending Verification')?`<div class="card" style="margin-top:12px"><h3>Verify payments</h3>${inv.payments.map((p,i)=>p.st==='Pending Verification'?`<div class="job"><div>${PM[p.m]} · ${money(p.a)}</div><button class="btn ok sm" onclick="confirmPay('${no}',${i},true)">Mark Confirmed</button></div>`:'').join('')}</div>`:''}
+   ${office?`<div class="card" style="margin-top:12px"><h3>Payments</h3>${inv.payments.length?inv.payments.map((p,i)=>`<div style="border-top:1px solid var(--line);padding:8px 0">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b>${PM[p.m]}</b> · ${money(p.a)} · <span class="tag ${isWaiting(p)?(p.st==='Unpaid'?'t-unpaid':'t-pend'):'t-paid'}">${p.st}</span></div>
+       ${isWaiting(p)?`<button class="btn ok sm" onclick="confirmPay('${no}',${i},true)">Mark Confirmed (money received)</button>`:''}</div>
+       <div class="row" style="margin-top:6px"><input id="pn_${i}" value="${esc(p.note||'')}" placeholder="Comment, e.g. bank ref, date received"><button class="btn sec sm" style="flex:0 0 auto" onclick="savePayNote('${no}',${i})">Save comment</button></div></div>`).join(''):'<div class="mut">No payment recorded.</div>'}</div>`:''}
    ${office?`<div class="card" style="margin-top:12px;${isHeld(inv)?'border-color:#f3b4b4;background:#fff6f6':''}"><h3>Delivery hold</h3>
      ${isHeld(inv)?`<div class="hint bad">ON HOLD: not paid in full. Delivery people can't see the receiver details, and it shows as "NOT PAID - DO NOT DELIVER" on the delivery sheet.</div><button class="btn ok" onclick="setHold('${no}','off')">Release hold (allow delivery)</button>`:`<div class="mut" style="margin-bottom:6px">Shipments that aren't fully paid go on hold automatically. You can also hold one yourself.</div><button class="btn bad" onclick="setHold('${no}','on')">Put on hold</button>`}
      ${inv.hold?` <button class="btn sec" onclick="setHold('${no}',null)">Back to automatic</button>`:''}</div>`:''}
@@ -613,7 +619,7 @@ function closeModal(){document.getElementById('modal').classList.remove('on')}
 let oTab='inv',oQ='',oF='all',oS='all';
 function officeView(t){
   oTab=t||oTab;
-  const pend=INV.filter(i=>i.payments.some(p=>p.st==='Pending Verification'));
+  const pend=INV.filter(i=>i.payments.some(p=>isWaiting(p)));
   const failed=INV.filter(i=>i.emailStatus==='Failed'||i.emailStatus==='No email');
   let h=`<div class="tabs">
    <button class="${oTab==='inv'?'on':''}" onclick="officeView('inv')">Invoices</button>
@@ -638,12 +644,12 @@ function officeView(t){
   }
   if(oTab==='ver'){
     h+=`<div class="card"><h3>Card and bank payments waiting for verification</h3><div class="mut" style="margin-bottom:8px">Check your bank or card terminal, then confirm. Every confirmation is logged with your name and the time.</div>
-    ${pend.length?`<div class="tablewrap"><table class="list"><tr><th>Invoice</th><th>Customer</th><th>Method</th><th class="num">Amount</th><th>Driver</th><th></th></tr>
-    ${pend.flatMap(i=>i.payments.map((p,k)=>p.st==='Pending Verification'?`<tr><td><a href="#" onclick="showInvoice('${i.no}',true);return false">${i.no}</a></td><td>${esc(i.sender.name)}</td><td>${PM[p.m]}</td><td class="num">${money(p.a)}</td><td>${esc(i.driver)}</td><td><button class="btn ok sm" onclick="confirmPay('${i.no}',${k})">Confirm</button></td></tr>`:'')).join('')}</table></div>`:'<div class="hint">Nothing waiting. All payments are verified.</div>'}</div>`;
+    ${pend.length?`<div class="tablewrap"><table class="list"><tr><th>Invoice</th><th>Customer</th><th>Method</th><th class="num">Amount</th><th>Status</th><th>Comment</th><th>Driver</th><th></th></tr>
+    ${pend.flatMap(i=>i.payments.map((p,k)=>isWaiting(p)?`<tr><td><a href="#" onclick="showInvoice('${i.no}',true);return false">${i.no}</a></td><td>${esc(i.sender.name)}</td><td>${PM[p.m]}</td><td class="num">${money(p.a)}</td><td><span class="tag ${p.st==='Unpaid'?'t-unpaid':'t-pend'}">${p.st}</span></td><td style="white-space:normal;max-width:220px">${esc(p.note||'')}</td><td>${esc(i.driver)}</td><td><button class="btn ok sm" onclick="confirmPay('${i.no}',${k})">Confirm</button></td></tr>`:'')).join('')}</table></div>`:'<div class="hint">Nothing waiting. All payments are verified.</div>'}</div>`;
   }
   if(oTab==='rep'){
     h+=`<div class="card"><h3>Today by driver</h3><div class="tablewrap"><table class="list"><tr><th>Driver</th><th class="num">Invoices</th><th class="num">Total weight</th><th class="num">Total invoiced</th><th class="num">Cash to hand in</th><th class="num">Card/bank pending</th></tr>
-    ${DRIVERS.map(d=>{const L=INV.filter(i=>i.driver===d);const cash=L.flatMap(i=>i.payments).filter(p=>p.m==='cash').reduce((a,p)=>a+p.a,0);const pe=L.flatMap(i=>i.payments).filter(p=>p.st==='Pending Verification').reduce((a,p)=>a+p.a,0);
+    ${DRIVERS.map(d=>{const L=INV.filter(i=>i.driver===d);const cash=L.flatMap(i=>i.payments).filter(p=>p.m==='cash').reduce((a,p)=>a+p.a,0);const pe=L.flatMap(i=>i.payments).filter(p=>isWaiting(p)).reduce((a,p)=>a+p.a,0);
       return `<tr><td>${d}</td><td class="num">${L.length}</td><td class="num">${kg(L.reduce((a,i)=>a+calc(i).weight,0))}</td><td class="num">${money(L.reduce((a,i)=>a+i.total,0))}</td><td class="num"><b>${money(cash)}</b></td><td class="num">${money(pe)}</td></tr>`}).join('')}</table></div>
     <div class="mut" style="margin-top:8px">"Cash to hand in" is what each driver should give the office at the end of the day.</div></div>`;
   }
@@ -697,7 +703,7 @@ function officeView(t){
   document.getElementById('office').innerHTML=h;
   if(oTab==='inv')renderList();
 }
-function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>p.st==='Pending Verification').reduce((a,p)=>a+p.a,0)}
+function sumPending(){return INV.flatMap(i=>i.payments).filter(p=>isWaiting(p)).reduce((a,p)=>a+p.a,0)}
 function renderList(){
   const q=oQ.toLowerCase().trim();
   const L=INV.filter(i=>(!q||[i.no,i.tracking,i.sender.name,i.receiver.name,i.receiver.city||'',i.container||'',i.flag||'',i.sender.phone||'',i.sender.phone2||'',i.receiver.phone||''].join(' ').toLowerCase().includes(q))&&(oF==='all'||payStatus(i).k===oF)&&(oS==='all'||(oS==='C2')===isC2(i))).sort((a,b)=>b.createdAt-a.createdAt);
@@ -739,6 +745,7 @@ function exportSheet(name){const rows=[['#','Tracking','Parcels','Parcel numbers
   sheetRows(name).forEach((i,k)=>rows.push(blocked(i)?[k+1,i.tracking,parcelsOf(i),'',(isHeld(i)?'NOT PAID - ON HOLD':'HELD')+' - DO NOT DELIVER','','','','','','']:[k+1,i.tracking,parcelsOf(i),parcelRange(i),i.receiver.name,i.receiver.addr,i.receiver.city||'',i.receiver.phone||'',i.receiver.phone2||'',i.receiver.notes||'',i.sender.name]));
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-sheet-'+name+'.csv';a.click()}
 function sendSheet(name){const e=prompt('Send the delivery sheet (PDF + Excel) to which email address?','agent@example.com');if(!e)return;log('Container','Office (Admin)','Delivery sheet for '+name+' sent to '+e);save();toast('Delivery sheet sent to '+e+' (demo)')}
+function savePayNote(no,k){const inv=INV.find(i=>i.no===no);const v=document.getElementById('pn_'+k).value.trim();inv.payments[k].note=v;log(no,'Office (Admin)',`Comment on ${PM[inv.payments[k].m]} payment: ${v||'(cleared)'}`);save();toast('Comment saved');showInvoice(no,true)}
 function confirmPay(no,k,fromModal){const inv=INV.find(i=>i.no===no);const p=inv.payments[k];p.st='Confirmed';log(no,'Office (Admin)',`${PM[p.m]} payment ${money(p.a)} verified and marked Confirmed`);save();toast(`${PM[p.m]} payment confirmed on ${no}`);
   if(fromModal)showInvoice(no,true);officeView()}
 function resend(no){const inv=INV.find(i=>i.no===no);if(!inv.sender.email){const e=prompt('Customer email address:');if(!e)return;inv.sender.email=e;log(no,'Office (Admin)','Customer email added: '+e)}
@@ -763,7 +770,7 @@ function exportCsv(){
   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='invoices.csv';a.click();
 }
-function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci13_settings','ci13_invoices','ci13_audit','ci13_seq','ci13_seqc','ci13_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
+function resetDemo(){if(!confirm('Reset the demo to its sample data?'))return;['ci14_settings','ci14_invoices','ci14_audit','ci14_seq','ci14_seqc','ci14_cont'].forEach(k=>localStorage.removeItem(k));location.reload()}
 
 document.getElementById('coName').textContent=S.company;
 driverHome();
